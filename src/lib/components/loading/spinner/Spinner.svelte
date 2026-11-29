@@ -1,5 +1,13 @@
 <script lang="ts">
-    export let size = 4;
+    export let size: 4 | 8 | 10 = 4;
+
+    // Tailwind only ships classes it finds as literal strings, so `w-{size}` is never generated
+    // and the SVG grows to fill its container. Keep every size spelled out here.
+    const SIZE_CLASSES = {
+        4: 'w-4 h-4',
+        8: 'w-8 h-8',
+        10: 'w-10 h-10',
+    } as const;
 </script>
 
 <div class="h-full flex flex-col items-center justify-center select-none">
@@ -7,7 +15,7 @@
         aria-hidden="true"
         data-testid="spinner"
         role="status"
-        class="inline w-{size} h-{size} me-3 text-white animate-spin"
+        class="inline {SIZE_CLASSES[size]} me-3 text-white animate-spin"
         viewBox="0 0 100 101"
         fill="none"
         xmlns="http://www.w3.org/2000/svg">
