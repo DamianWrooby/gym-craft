@@ -15,7 +15,7 @@ const week = (retryCount: number, status = 'FAILED') => ({
     id: 'week-1',
     userId,
     revisionGeneration: status === 'FAILED' ? 'FAILED' : 'GENERATED',
-    revisionRequest: { id: 'request-9', status, retryCount },
+    revisionRequest: { id: 'request-9', status, output: 'rejected', retryCount },
     sessions: [],
 });
 
