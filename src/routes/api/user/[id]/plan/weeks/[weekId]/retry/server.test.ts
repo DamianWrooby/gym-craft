@@ -16,7 +16,7 @@ const failedWeek = (retryCount = 0, overrides: Record<string, unknown> = {}) => 
     id: 'week-1',
     userId,
     generation: 'FAILED',
-    aiRequest: { id: 'request-1', status: 'FAILED', retryCount },
+    aiRequest: { id: 'request-1', status: 'FAILED', output: 'rejected', retryCount },
     ...overrides,
 });
 
