@@ -7,7 +7,7 @@ import { checkInProposal } from '$lib/planner/core/check-in';
 import { detectDrift, recutSuggestionShown } from '$lib/planner/core/revision';
 import type { AdaptRevision, AdaptView } from '$lib/planner/adapt-view';
 import type { ActivePlan } from './repository';
-import { awaitsFinalize, retriesLeft } from './week-job';
+import { awaitsFinalize, retriesLeftFor } from './week-job';
 import { finalizeRevision, revisionsUsed } from './revision';
 import { readRevisionCause, readRevisionReason, titleOf } from './stored';
 import { weekOn } from './current-week';
@@ -40,9 +40,7 @@ function revisionOf(week: StoredWeek): AdaptRevision {
     return {
         weekId: week.id,
         generation: week.revisionGeneration,
-        request: request
-            ? { id: request.id, status: request.status, retriesLeft: retriesLeft(request.retryCount) }
-            : null,
+        request: request ? { id: request.id, status: request.status, retriesLeft: retriesLeftFor(request) } : null,
         trigger: cause?.trigger ?? null,
         reason,
         revisedAt: week.revisedAt?.toISOString() ?? null,
