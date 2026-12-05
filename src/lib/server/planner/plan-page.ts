@@ -12,7 +12,7 @@ import type { AdaptView } from '$lib/planner/adapt-view';
 import type { SubscriptionTier } from '@/constants/subscription.constants';
 import { getActivePlan, type ActivePlan } from './repository';
 import { finalizeWeek } from './week-generation';
-import { awaitsFinalize, retriesLeft } from './week-job';
+import { awaitsFinalize, retriesLeftFor } from './week-job';
 import { buildAdaptView, finalizePendingRevision } from './adapt';
 
 export interface PlanPage {
@@ -140,7 +140,7 @@ export async function readPlanPage(userId: string, tier: SubscriptionTier): Prom
                         ? {
                               id: w.aiRequest.id,
                               status: w.aiRequest.status,
-                              retriesLeft: retriesLeft(w.aiRequest.retryCount),
+                              retriesLeft: retriesLeftFor(w.aiRequest),
                           }
                         : null,
                 })),

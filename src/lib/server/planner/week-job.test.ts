@@ -134,8 +134,23 @@ describe.each<WeekSlot>(['generation', 'revision'])('a %s week job', (slot) => {
         });
 
         it('refuses past the cap', async () => {
-            seed(slot, 'FAILED', { status: 'FAILED', retryCount: 2 });
+            seed(slot, 'FAILED', { status: 'FAILED', output: 'x', retryCount: 2 });
             expect(await retryJob(userId, 'week-1', slot)).toEqual({ kind: 'limit' });
+        });
+
+        it('does not count a retry when the AI wrote nothing', async () => {
+            seed(slot, 'FAILED', { status: 'FAILED', output: null, error: 'Stalled', retryCount: 2 });
+            expect(await retryJob(userId, 'week-1', slot)).toEqual({
+                kind: 'retrying',
+                aiRequestId: 'req-1',
+                retriesLeft: 1,
+            });
+            expect(fake.requests.get('req-1')).toMatchObject({ status: 'PENDING', retryCount: 2 });
+        });
+
+        it('reports a retry left after a failure with no output, even at the cap', async () => {
+            seed(slot, 'PENDING', { status: 'FAILED', output: null, error: 'proxy', retryCount: 2 });
+            expect(await finalizeJob(userId, 'week-1', slot, store)).toEqual({ kind: 'failed', retriesLeft: 1 });
         });
 
         it('refuses a job that has not failed', async () => {
@@ -144,7 +159,7 @@ describe.each<WeekSlot>(['generation', 'revision'])('a %s week job', (slot) => {
         });
 
         it('lets only one of two parallel retries through', async () => {
-            seed(slot, 'FAILED', { status: 'FAILED' });
+            seed(slot, 'FAILED', { status: 'FAILED', output: 'x' });
             const results = await Promise.all([retryJob(userId, 'week-1', slot), retryJob(userId, 'week-1', slot)]);
             expect(results.map((r) => r.kind).sort()).toEqual(['not-failed', 'retrying']);
             expect(fake.requests.get('req-1')!.retryCount).toBe(1);

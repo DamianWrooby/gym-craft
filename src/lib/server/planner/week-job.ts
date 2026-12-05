@@ -38,6 +38,16 @@ export function awaitsFinalize(status: string | null, request: { status: string;
 
 export const retriesLeft = (retryCount: number) => Math.max(0, MAX_RETRIES - retryCount);
 
+/**
+ * A failure with no output (proxy stalled, OpenAI error or timeout) wrote no week, so its retry is
+ * free: it is never refused and never counted. Only a written but rejected output spends a retry.
+ */
+const isFreeRetry = (request: { output: string | null }) => request.output == null;
+
+/** Retries left on a failed request; a free retry always leaves at least one. */
+export const retriesLeftFor = (request: { retryCount: number; output: string | null }) =>
+    isFreeRetry(request) ? Math.max(1, retriesLeft(request.retryCount)) : retriesLeft(request.retryCount);
+
 export type FinalizeOutcome =
     | { kind: 'not-found' }
     | { kind: 'generated' }
@@ -100,12 +110,12 @@ export async function finalizeJob(
 
     const failed = async (error: string | null) => {
         await fail(week, slot, request.id, error);
-        return { kind: 'failed' as const, retriesLeft: retriesLeft(request.retryCount) };
+        return { kind: 'failed' as const, retriesLeft: retriesLeftFor(request) };
     };
     const stalled = staleReason(request);
     if (stalled) return failed(stalled);
     if (request.status === 'FAILED') {
-        if (status === 'FAILED') return { kind: 'failed', retriesLeft: retriesLeft(request.retryCount) };
+        if (status === 'FAILED') return { kind: 'failed', retriesLeft: retriesLeftFor(request) };
         return failed(null);
     }
     if (request.status !== 'DONE') return { kind: 'pending', requestStatus: request.status };
@@ -115,17 +125,21 @@ export async function finalizeJob(
     return { kind: 'generated' };
 }
 
-/** Re-opens the slot's failed request for the browser to run again, at most MAX_RETRIES times. */
+/**
+ * Re-opens the slot's failed request for the browser to run again. A retry after a written but
+ * rejected output counts, at most MAX_RETRIES times; a retry after no output is free.
+ */
 export async function retryJob(userId: string, weekId: string, slot: WeekSlot): Promise<RetryOutcome> {
     const week = await loadJobWeek(userId, weekId);
     if (!week) return { kind: 'not-found' };
     const { status, request } = slotOf(week, slot);
     if (status !== 'FAILED' || !request || request.status !== 'FAILED') return { kind: 'not-failed' };
-    if (request.retryCount >= MAX_RETRIES) return { kind: 'limit' };
+    const free = isFreeRetry(request);
+    if (!free && request.retryCount >= MAX_RETRIES) return { kind: 'limit' };
 
-    const retryCount = request.retryCount + 1;
+    const retryCount = free ? request.retryCount : request.retryCount + 1;
     const reopened = await db.$transaction(async (tx) => {
-        // Claiming the row at the retry count read keeps two parallel retries to one.
+        // Claiming the FAILED row at the retry count read keeps two parallel retries to one.
         const claimed = await tx.aiRequest.updateMany({
             where: { id: request.id, status: 'FAILED', retryCount: request.retryCount },
             data: { status: 'PENDING', output: null, error: null, retryCount },
@@ -135,7 +149,11 @@ export async function retryJob(userId: string, weekId: string, slot: WeekSlot): 
         return true;
     });
     if (!reopened) return { kind: 'not-failed' };
-    return { kind: 'retrying', aiRequestId: request.id, retriesLeft: retriesLeft(retryCount) };
+    return {
+        kind: 'retrying',
+        aiRequestId: request.id,
+        retriesLeft: free ? Math.max(1, retriesLeft(retryCount)) : retriesLeft(retryCount),
+    };
 }
 
 const WORDING = {
