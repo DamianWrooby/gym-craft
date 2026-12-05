@@ -166,9 +166,7 @@ export function buildWeekPrompt(input: WeekPromptInput): AiRequestInput {
         `Key sessions (keySession):\n${list(school.keySessions.map((k) => `${k.key}: ${k.name}`))}`,
         `Other runs (cutKey), cheapest to lose first: ${school.cutOrder.value.join(', ')}.`,
         `Strength templates:\n${list(school.strengthTemplates.map((t) => `${t.key}: ${t.name} (${t.tag})`))}`,
-        labelPaces(school, input.anchor) != null
-            ? 'Steps may use durationSec or distanceM.'
-            : 'No pace anchor exists: every running step must use durationSec, never distanceM.',
+        distanceRule(labelPaces(school, input.anchor)),
     ];
 
     return {
@@ -178,4 +176,13 @@ export function buildWeekPrompt(input: WeekPromptInput): AiRequestInput {
         json: true,
         anchor: input.anchor,
     };
+}
+
+/**
+ * Finalize costs a distance step from its label's pace, so only labels with a pace may use
+ * distanceM. A heart-rate label (Pfitzinger's GA, Seiler's zones) has none, even with an anchor.
+ */
+function distanceRule(paces: Record<string, number> | null): string {
+    if (!paces) return 'No pace anchor exists: every running step must use durationSec, never distanceM.';
+    return `distanceM is allowed only on labels: ${Object.keys(paces).join(', ')}; every other label must use durationSec.`;
 }
