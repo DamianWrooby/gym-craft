@@ -12,6 +12,7 @@
     import RevisionPanel from './RevisionPanel.svelte';
     import type { AdaptView } from '$lib/planner/adapt-view';
     import ConflictNote from './ConflictNote.svelte';
+    import { discardDraft, sessionDrafts, withDrafts } from '$lib/planner/session-drafts';
     import SessionForm from './SessionForm.svelte';
     import { getSchool } from '$lib/planner/schools/catalogue';
     import { displaySchool } from '$lib/i18n/school-text';
@@ -26,6 +27,9 @@
     export let adapt: AdaptView | null = null;
 
     $: week = plan.weeks[index];
+    // Sessions being saved show at once. The budget bar keeps the stored week: only the server costs a session.
+    $: shownWeek = withDrafts(week, $sessionDrafts);
+    $: failedAdds = $sessionDrafts.filter((d) => d.weekId === week.id && !d.sessionId && d.state === 'FAILED');
     $: phase = plan.phases.find((p) => p.ordinal === week.phaseOrdinal)!;
     $: fixtures = plan.fixtures.filter((f) => f.weekIndex === index);
     $: partial = week.inHorizonDays < 7;
@@ -113,7 +117,7 @@
 
     <div class="grid gap-3 sm:grid-cols-2">
         <RecoveryBudgetBar {week} />
-        {#if week.generation === 'GENERATED'}<SessionsDoneBar {week} />{/if}
+        {#if week.generation === 'GENERATED'}<SessionsDoneBar week={shownWeek} />{/if}
         {#if adapt}<RevisionsLeftBar revisions={adapt.revisions} />{/if}
     </div>
 
@@ -129,7 +133,10 @@
                     {proxySession} />
             {/key}
         {/if}
-        <WeekCalendar {week} {fixtures} schoolId={plan.school.id} actions={{ userId, school, activities }} />
+        <WeekCalendar week={shownWeek} {fixtures} schoolId={plan.school.id} actions={{ userId, school, activities }} />
+        {#each failedAdds as draft (draft.key)}
+            <SessionForm {userId} {week} {school} {draft} on:close={() => discardDraft(draft.key)} />
+        {/each}
         {#if adding}
             {#key week.id}<SessionForm {userId} {week} {school} on:close={() => (adding = false)} />{/key}
         {:else}

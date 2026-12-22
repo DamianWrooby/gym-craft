@@ -13,7 +13,8 @@ async function post(url: string, body?: unknown): Promise<{ ok: boolean; json: R
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: body === undefined ? undefined : JSON.stringify(body),
-    });
+    }).catch(() => null);
+    if (!response) return { ok: false, json: null };
     return { ok: response.ok, json: await response.json().catch(() => null) };
 }
 
@@ -62,8 +63,9 @@ export async function saveCheckIn(
     return ok ? { ok: true } : { error: messageOf(json, m.client_checkin_failed()) };
 }
 
-export async function dismissCheckInProposal(userId: string): Promise<void> {
-    await post(`/api/user/${userId}/plan/check-ins/dismiss`);
+export async function dismissCheckInProposal(userId: string): Promise<{ ok: true } | { error: string }> {
+    const { ok, json } = await post(`/api/user/${userId}/plan/check-ins/dismiss`);
+    return ok ? { ok: true } : { error: messageOf(json, m.client_save_failed()) };
 }
 
 export async function dismissRecutSuggestion(userId: string): Promise<void> {

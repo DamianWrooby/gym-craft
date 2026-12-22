@@ -4,47 +4,51 @@
     // One form for adding and editing (story 33): kind is a field, and the server costs the session
     // before it is kept. Editing an AI session makes it the athlete's own (story 35).
     import { createEventDispatcher } from 'svelte';
-    import { invalidateAll } from '$app/navigation';
     import { addDays } from '$lib/utils/iso-week';
-    import { addSession, editSession } from '$lib/planner/session-client';
+    import { submitDraft, type SessionDraft, type SessionPayload } from '$lib/planner/session-drafts';
     import {
         OTHER_EFFORTS,
         OTHER_MODALITIES,
         isRepeat,
+        type Exercise,
         type RunBlock,
+        type RunStep,
         type SessionKind,
     } from '$lib/planner/core/session';
     import type { SchoolDefinition } from '$lib/planner/schools/types';
     import type { PlanViewSession, PlanViewWeek } from '$lib/planner/plan-view';
 
     export let userId: string;
-    export let week: Pick<PlanViewWeek, 'startDate' | 'endDate'>;
+    export let week: Pick<PlanViewWeek, 'id' | 'startDate' | 'endDate'>;
     export let school: SchoolDefinition | null;
     /** Absent when adding. */
     export let session: PlanViewSession | null = null;
+    /** A save that failed: the form reopens with what the athlete typed. */
+    export let draft: SessionDraft | null = null;
 
     const dispatch = createEventDispatcher<{ close: void }>();
-    const body = session?.body as Record<string, unknown> | undefined;
+    const body = (draft?.payload ?? session?.body) as Record<string, unknown> | undefined;
+    // A new run is one step, so its fields come back from that step.
+    const newRunStep = session ? undefined : (body?.steps as RunStep[] | undefined)?.[0];
 
-    let kind: SessionKind = session?.kind ?? 'OTHER';
-    let date = session?.scheduledDate ?? week.startDate;
+    let kind: SessionKind = draft?.payload.kind ?? session?.kind ?? 'OTHER';
+    let date = draft?.payload.date ?? session?.scheduledDate ?? week.startDate;
     let title = (body?.title as string) ?? '';
-    let durationMin = (body?.durationMin as number) ?? 45;
+    let durationMin = (body?.durationMin as number) ?? (newRunStep?.durationSec ?? 45 * 60) / 60;
     let modality = (body?.modality as string) ?? 'ride';
     let effort = (body?.effort as string) ?? 'easy';
-    let label = school?.intensityLabels[0]?.key ?? '';
+    let label = newRunStep?.label ?? school?.intensityLabels[0]?.key ?? '';
     let template = (body?.template as string) ?? school?.strengthTemplates[0]?.key ?? '';
-    let exercise = { name: '', sets: 3, reps: '8', load: '' };
+    let exercise: Exercise = {
+        ...((body?.exercises as Exercise[])?.[0] ?? { name: '', sets: 3, reps: '8', load: '' }),
+    };
     // Editing a run keeps its structure and lets each step's length change, in minutes or metres.
     let steps: RunBlock[] = structuredClone((body?.steps as RunBlock[]) ?? []);
-
-    let saving = false;
-    let error: string | null = null;
 
     const dates = Array.from({ length: 7 }, (_, i) => addDays(week.startDate, i));
     const labelName = (key: string) => school?.intensityLabels.find((l) => l.key === key)?.name ?? key;
 
-    function payload(): Record<string, unknown> {
+    function payload(): SessionPayload {
         if (kind === 'OTHER') return { kind, date, title, modality, durationMin, effort };
         if (kind === 'STRENGTH') {
             const exercises = session ? body?.exercises : [exercise];
@@ -61,16 +65,9 @@
         };
     }
 
-    async function save() {
-        saving = true;
-        error = null;
-        const result = session ? await editSession(userId, session.id, payload()) : await addSession(userId, payload());
-        saving = false;
-        if ('error' in result) {
-            error = result.error;
-            return;
-        }
-        await invalidateAll();
+    // The plan shows the session at once and the form closes; it reopens from the draft on a failure.
+    function save() {
+        void submitDraft({ userId, weekId: week.id, session, payload: payload(), school, retryOf: draft?.key });
         dispatch('close');
     }
 </script>
@@ -192,10 +189,9 @@
         </div>
     {/if}
 
-    {#if error}<p class="text-red-400" role="alert">{error}</p>{/if}
+    {#if draft?.error}<p class="text-red-400" role="alert">{draft.error}</p>{/if}
     <div class="flex gap-2">
-        <button type="submit" class="gc-button" disabled={saving}
-            >{session ? m.form_save_edit() : m.form_add_session()}</button>
+        <button type="submit" class="gc-button">{session ? m.form_save_edit() : m.form_add_session()}</button>
         <button type="button" class="gc-ghost" on:click={() => dispatch('close')}>{m.common_cancel()}</button>
     </div>
 </form>
