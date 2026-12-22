@@ -1,5 +1,4 @@
 <script lang="ts">
-    import { m } from '$lib/paraglide/messages.js';
     import { setupViewTransitions } from '$lib/utils/view-transitions';
     import SiteFooter from '$lib/components/site-footer/SiteFooter.svelte';
     import '../../app.pcss';
@@ -12,10 +11,7 @@
     import Navigation from '@components/navigation/Navigation.svelte';
     import NavProgress from '$lib/components/loading/nav-progress/NavProgress.svelte';
     import Logo from '$lib/images/gym-craft-logo-crop.png';
-    import { onMount } from 'svelte';
-    import { cookieBannerOpened } from '@/stores';
-    import Banner from '$lib/components/banner/Banner.svelte';
-    import { setCookie, getCookie } from '$lib/utils/cookies';
+    import CookieConsent from '$lib/components/cookie-consent/CookieConsent.svelte';
     import { computePosition, autoUpdate, offset, shift, flip, arrow } from '@floating-ui/dom';
     import { storePopup } from '@skeletonlabs/skeleton';
 
@@ -25,26 +21,9 @@
         storePopup.set({ computePosition, autoUpdate, offset, shift, flip, arrow });
     };
 
-    const closeCookieBanner = () => {
-        setCookie('cookiesConsentAccepted', 'true', 100);
-        cookieBannerOpened.update(() => false);
-    };
-
-    const checkCookieConsent = () => {
-        if (!getCookie('cookiesConsentAccepted')) {
-            cookieBannerOpened.update(() => true);
-        } else {
-            cookieBannerOpened.update(() => false);
-        }
-    };
-
     initializeStores();
     setupViewTransitions();
     initializePopups();
-
-    onMount(() => {
-        checkCookieConsent();
-    });
 </script>
 
 <Seo
@@ -87,6 +66,4 @@
     </svelte:fragment>
 </AppShell>
 
-{#if $cookieBannerOpened}
-    <Banner title={m.cookie_banner_title()} message={m.cookie_banner_message()} on:accept={closeCookieBanner} />
-{/if}
+<CookieConsent />

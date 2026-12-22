@@ -2,6 +2,7 @@
     import { m } from '$lib/paraglide/messages.js';
     import LanguagePicker from './LanguagePicker.svelte';
     import { marketingPath } from '$lib/i18n/marketing-locale';
+    import { cookieBannerOpened } from '@/stores';
     import type { Locale } from '@/constants/locale.constants';
 
     /** Set on marketing pages: links keep the URL's locale and the language picker shows. */
@@ -23,6 +24,12 @@
                     <a href={link.href} class="text-surface-200 hover:text-surface-300 hover:underline">{link.label}</a>
                 </li>
             {/each}
+            <li>
+                <button
+                    type="button"
+                    class="text-surface-200 hover:text-surface-300 hover:underline"
+                    on:click={() => cookieBannerOpened.set(true)}>{m.footer_cookie_settings()}</button>
+            </li>
         </ul>
     </nav>
     {#if marketingLocale}<LanguagePicker />{/if}
