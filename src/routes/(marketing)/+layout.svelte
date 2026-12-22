@@ -8,10 +8,7 @@
     import { HomeIcon } from 'svelte-feather-icons';
     import NavProgress from '$lib/components/loading/nav-progress/NavProgress.svelte';
     import Logo from '$lib/images/gym-craft-logo-crop.png';
-    import { onMount } from 'svelte';
-    import Banner from '$lib/components/banner/Banner.svelte';
-    import { setCookie, getCookie } from '$lib/utils/cookies';
-    import { cookieBannerOpened } from '@/stores';
+    import CookieConsent from '$lib/components/cookie-consent/CookieConsent.svelte';
     import { page } from '$app/stores';
     import { m } from '$lib/paraglide/messages.js';
     import { marketingLocale } from '$lib/i18n/marketing-locale';
@@ -20,23 +17,6 @@
 
     initializeStores();
     setupViewTransitions();
-
-    const closeCookieBanner = () => {
-        setCookie('cookiesConsentAccepted', 'true', 100);
-        cookieBannerOpened.update(() => false);
-    };
-
-    const checkCookieConsent = () => {
-        if (!getCookie('cookiesConsentAccepted')) {
-            cookieBannerOpened.update(() => true);
-        } else {
-            cookieBannerOpened.update(() => false);
-        }
-    };
-
-    onMount(() => {
-        checkCookieConsent();
-    });
 </script>
 
 <Modal />
@@ -74,6 +54,4 @@
     </svelte:fragment>
 </AppShell>
 
-{#if $cookieBannerOpened}
-    <Banner title={m.mk_cookie_title()} message={m.mk_cookie_message()} on:accept={closeCookieBanner} />
-{/if}
+<CookieConsent />

@@ -49,8 +49,9 @@
         </p>
         <h2><strong>7. Cookies and Tracking Technologies</strong></h2>
         <p>
-            We use cookies to enhance your experience on our application. You can choose to disable cookies through your
-            browser settings.
+            We use necessary cookies to keep you signed in and to remember your settings. With your consent, we also use
+            Google Analytics, which sets its own cookies and sends data about your visit to Google. It stays off unless
+            you accept it, and you can change your choice at any time under "Cookie settings" in the footer.
         </p>
         <h2><strong>8. Changes to the Privacy Policy</strong></h2>
         <p>

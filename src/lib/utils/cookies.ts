@@ -24,6 +24,6 @@ export function getCookie(name: string): string | null {
     return null;
 }
 
-export function eraseCookie(name: string) {
-    document.cookie = name + '=; Max-Age=-99999999;';
+export function eraseCookie(name: string, domain?: string) {
+    document.cookie = name + '=; Max-Age=-99999999; path=/' + (domain ? '; domain=' + domain : '');
 }
