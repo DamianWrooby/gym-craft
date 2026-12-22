@@ -311,6 +311,28 @@ describe('layoutHorizon: strength targets', () => {
         expect(at('MORE')).toEqual([3, 2, 1, 0]);
     });
 
+    it.each([
+        ['2026-10-13', 6, 2],
+        ['2026-10-15', 4, 1],
+        ['2026-10-17', 2, 1],
+        ['2026-10-18', 1, 0],
+    ])('scales the first week that starts on %s (%i days) to %i', (startDate, days, target) => {
+        const [first, second] = layout({ startDate }).weeks;
+        expect(first.inHorizonDays).toBe(days);
+        expect(first.strengthSessionTarget).toBe(target);
+        expect(second.strengthSessionTarget).toBe(2);
+    });
+
+    it.each([
+        [4, 1],
+        [3, 0],
+    ])('scales a final week of %i days to %i when the goal is not a race', (days, target) => {
+        const endDate = addDays(endForWeeks(15), days);
+        const last = layout({ endDate, goal: { isRace: false, distanceM: null } }).weeks[15];
+        expect(last.inHorizonDays).toBe(days);
+        expect(last.strengthSessionTarget).toBe(target);
+    });
+
     it('writes 1 in a sharpening phase', () => {
         const w = layout({ school: daniels, endDate: endForWeeks(18) }).weeks;
         expect(w[12].strengthSessionTarget).toBe(1); // Final Quality, loading week

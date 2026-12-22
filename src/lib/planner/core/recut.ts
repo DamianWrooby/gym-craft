@@ -6,10 +6,11 @@ import { m } from '$lib/paraglide/messages.js';
 import { addDays, daysBetween, mondayOf } from '$lib/utils/iso-week';
 import { getSchool } from '../schools/catalogue';
 import { displayPhase, displaySchool } from '$lib/i18n/school-text';
-import type { SchoolId } from '../schools/types';
+import type { PhaseDefinition, SchoolId } from '../schools/types';
 import {
     horizonWeekCount,
     layoutHorizon,
+    strengthTarget,
     type LaidPhase,
     type LaidWeek,
     type LayoutInput,
@@ -184,7 +185,18 @@ function absorb(
             isCutback: w.isCutback,
             isTaper: w.isTaper,
             volumeUnit: w.volumeUnit,
-            strengthSessionTarget: w.strengthSessionTarget,
+            // From the full-week target, not the stored count: a rounded 0 could never grow back.
+            strengthSessionTarget:
+                inHorizonDays === w.inHorizonDays
+                    ? w.strengthSessionTarget
+                    : strengthTarget({
+                          def: phaseDefinition(input.phases.find((p) => p.ordinal === w.phaseOrdinal)!),
+                          gymLevel: input.gymLevel,
+                          isCutback: w.isCutback,
+                          isTaper: w.isTaper,
+                          isRaceWeek: last && input.goal.isRace,
+                          inHorizonDays,
+                      }),
             index: i,
             phaseOrdinal: ordinals.indexOf(w.phaseOrdinal),
             startDate,
@@ -227,12 +239,18 @@ function absorb(
     };
 }
 
+/** The school's definition of a stored phase; null for the lead-in. */
+function phaseDefinition(phase: StoredPhase): PhaseDefinition | null {
+    if (phase.source === 'LEAD_IN') return null;
+    return getSchool(phase.school).phases.find((d) => d.key === phase.key) ?? null;
+}
+
 function removableWeek(phases: StoredPhase[], tail: StoredWeek[], underway: Set<number>): number | null {
     const weeksOf = (ordinal: number) => tail.filter((w) => w.phaseOrdinal === ordinal).length;
     const candidates = phases.filter((p) => {
         if (underway.has(p.ordinal) || weeksOf(p.ordinal) === 0) return false;
         if (p.source === 'LEAD_IN') return true;
-        const def = getSchool(p.school).phases.find((d) => d.key === p.key);
+        const def = phaseDefinition(p);
         return def != null && weeksOf(p.ordinal) - 1 >= def.floorWeeks.value;
     });
     const rank = (p: StoredPhase) => {
