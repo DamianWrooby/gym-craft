@@ -18,6 +18,11 @@ describe('isSyncStale', () => {
         expect(isSyncStale(recent, now)).toBe(false);
     });
 
+    it('takes another threshold', () => {
+        const old = new Date(now.getTime() - 60 * 60 * 1000);
+        expect(isSyncStale(old, now, 2 * 60 * 60 * 1000)).toBe(false);
+    });
+
     it('threshold is 15 minutes', () => {
         expect(SYNC_STALE_AFTER_MS).toBe(15 * 60 * 1000);
     });

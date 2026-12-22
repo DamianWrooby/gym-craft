@@ -6,6 +6,10 @@
     import { goto, invalidateAll } from '$app/navigation';
     import { page } from '$app/stores';
     import PlannerShell from '$lib/components/planner/PlannerShell.svelte';
+    import SetupSync from '$lib/components/planner/SetupSync.svelte';
+    import { needsSetupSync, type SetupSyncState } from '$lib/planner/setup-sync';
+    import { TIER_LIMITS } from '@/constants/subscription.constants';
+    import type { User } from '@/models/user/user.model';
     import SchoolDetailsModal from '$lib/components/planner/SchoolDetailsModal.svelte';
     import type { SchoolDefinition } from '$lib/planner/schools/types';
     import GoalForm from '$lib/components/running-goal/GoalForm.svelte';
@@ -45,6 +49,7 @@
               goals: Goal[];
               goalRanks: GoalRank[];
               zoneProposal: { source: ZoneSource; zones: HrZoneBound[] } | null;
+              garmin: SetupSyncState;
               recentVolume: RecentVolume;
               raceResults: { id: string; date: string; distanceM: number; timeSec: number }[];
               runs: AnchorRun[];
@@ -82,6 +87,9 @@
 
     let state = initialWizardState(data.profileMissing ? null : (data.zoneProposal?.zones ?? null));
     let stepIndex = 0;
+    /** Garmin activities are on their way; the horizon waits for them. */
+    let syncing = !data.profileMissing && data.garmin.email != null && needsSetupSync(data.garmin);
+    const user: User = $page.data.user;
     let submitting = false;
     let submitError: string | null = null;
     /** Week 1 is being written: the plan exists, only the AI call is in flight. */
@@ -131,7 +139,8 @@
             : null;
     // Layout refusal feeds the gating without writing back into `state` (no reactive cycle).
     $: gated = { ...state, layoutRefused: layout != null && !layout.ok };
-    $: issue = stepIssue(step, gated);
+    // The goal step needs no training data, so it stays open during a sync.
+    $: issue = stepIssue(step, gated) ?? (syncing && step !== 'goal' ? m.setup_sync_wait() : null);
     // Auto-satisfied phases (Daniels' Foundation) take whatever room is left, so only the choosable
     // phases decide whether the athlete must compress.
     $: needsCompression =
@@ -233,7 +242,7 @@
     }
 
     async function finish() {
-        if (!canFinish(gated) || submitting) return;
+        if (!canFinish(gated) || submitting || syncing) return;
         submitting = true;
         submitError = null;
         const response = await fetch(`/api/user/${$page.data.user.id}/plan`, {
@@ -310,6 +319,12 @@
             {m.setup_step_of({ step: stepIndex + 1, total: WIZARD_STEPS.length })}
         </div>
         <h1 class="text-3xl font-black tracking-wide">{STEP_TITLES[step]}</h1>
+        <SetupSync
+            userId={user.id}
+            garmin={data.garmin}
+            backfillDays={TIER_LIMITS[user.subscriptionTier].garminBackfillDays}
+            hasRecentVolume={data.recentVolume.minutesPerWeek > 0}
+            bind:syncing />
 
         {#if step === 'goal'}
             {#if data.goals.length === 0 && !addingGoal}
@@ -606,7 +621,11 @@
                 <button type="button" class="gc-button" disabled={!!issue} on:click={() => stepIndex++}
                     >{m.setup_next()}</button>
             {:else}
-                <button type="button" class="gc-button" disabled={!canFinish(gated) || submitting} on:click={finish}>
+                <button
+                    type="button"
+                    class="gc-button"
+                    disabled={!canFinish(gated) || submitting || syncing}
+                    on:click={finish}>
                     {submitting ? m.setup_laying_out() : m.setup_lay_out()}
                 </button>
             {/if}

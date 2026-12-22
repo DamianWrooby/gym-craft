@@ -2,6 +2,7 @@ import { redirect } from '@sveltejs/kit';
 import { toIsoDate, todayInTimezone } from '$lib/utils/iso-week';
 import { ageFromBirthDate } from '$lib/utils/age';
 import { isRunningTypeKey } from '$lib/utils/activity-type';
+import { db } from '$lib/database';
 import { getAthleteProfile } from '$lib/prisma/prisma';
 import { getActivePlan, getPlanningContext } from '$lib/server/planner/repository';
 import { recentRunningVolume } from '$lib/server/planner/build-plan';
@@ -25,7 +26,11 @@ export const load = async ({
 
     const today = todayInTimezone(profile.timezone);
     const session = cookies.get('session');
-    const context = await getPlanningContext(userId, today);
+    const [context, syncState, garminData] = await Promise.all([
+        getPlanningContext(userId, today),
+        db.garminSyncState.findUnique({ where: { userId }, select: { lastSyncedAt: true, backfillComplete: true } }),
+        db.garminData.findUnique({ where: { userId }, select: { email: true, sessionToken: true } }),
+    ]);
     const runs = context.activities
         .filter((a) => isRunningTypeKey(a.activityType) && a.distanceM)
         .map((a) => ({
@@ -58,6 +63,12 @@ export const load = async ({
             maxHR: profile.maxHR,
             age: ageFromBirthDate(profile.birthDate),
         }),
+        garmin: {
+            email: garminData?.email || null,
+            sessionToken: garminData?.sessionToken ?? null,
+            lastSyncedAt: syncState?.lastSyncedAt?.toISOString() ?? null,
+            backfillComplete: syncState?.backfillComplete ?? false,
+        },
         recentVolume: recentRunningVolume(context.activities, today),
         raceResults: results.map(({ id, date, distanceM, timeSec }) => ({ id, date, distanceM, timeSec })),
         runs,

@@ -40,6 +40,8 @@ export interface RunProxySyncArgs {
      * `total: 1` for an incremental sync, so callers need no special case.
      */
     onProgress?: (completed: number, total: number) => void;
+    /** Called once the activities are stored, before the slower scoring of new runs. */
+    onActivitiesSaved?: (summary: SyncSummary) => void;
     /** Called after each run's detail is fetched and scored against the athlete's zones. */
     onScoringProgress?: (completed: number, total: number) => void;
 }
@@ -255,6 +257,7 @@ export async function runProxySync(args: RunProxySyncArgs): Promise<RunProxySync
     }
 
     const summary = persist.payload.data as SyncSummary;
+    args.onActivitiesSaved?.(summary);
     await scoreRunsNeedingDetail({
         userId,
         garminActivityIds: summary.runsNeedingDetail ?? [],

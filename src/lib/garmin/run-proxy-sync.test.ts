@@ -54,6 +54,35 @@ describe('runProxySync', () => {
         expect(proxyBody.startDate).toBeDefined();
     });
 
+    it('reports the saved activities before it scores the new runs', async () => {
+        const summary = {
+            mode: 'incremental',
+            activitiesUpserted: 1,
+            lastSyncedAt: '2026-06-02T12:00:00.000Z',
+            runsNeedingDetail: ['1'],
+        };
+        fetchMock
+            .mockResolvedValueOnce(jsonResponse(200, { status: 'success', data: [{ activityId: 1 }] }))
+            .mockResolvedValueOnce(jsonResponse(200, { data: summary }))
+            .mockResolvedValue(jsonResponse(500, {}));
+        const callsWhenSaved: number[] = [];
+
+        await runProxySync({
+            userId,
+            garminEmail,
+            sessionToken,
+            syncState: { backfillComplete: true, lastSyncedAt: '2026-06-01T12:00:00.000Z' },
+            backfillDays: 30,
+            onActivitiesSaved: (saved) => {
+                expect(saved).toEqual(summary);
+                callsWhenSaved.push(fetchMock.mock.calls.length);
+            },
+        });
+
+        expect(callsWhenSaved).toEqual([2]);
+        expect(fetchMock.mock.calls.length).toBeGreaterThan(2);
+    });
+
     it('fetches from the proxy then persists, returning the summary', async () => {
         const summary = { mode: 'backfill', activitiesUpserted: 3, lastSyncedAt: '2026-06-02T12:00:00.000Z' };
         fetchMock
