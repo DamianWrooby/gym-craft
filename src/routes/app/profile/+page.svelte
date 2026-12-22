@@ -38,7 +38,9 @@
 
     const user: User = $page.data.user;
     $: profile = $page.data.profile as ProfileRow | null;
-    $: goals = $page.data.goals as GoalRow[];
+    /** Goals archived on click. Hidden at once; a failed request takes the goal out again, so it returns to its place. */
+    let archivedIds = new Set<string>();
+    $: goals = ($page.data.goals as GoalRow[]).filter((g) => !archivedIds.has(g.id));
     $: today = todayInTimezone(profile?.timezone ?? 'UTC');
 
     const toastStore = getToastStore();
@@ -89,8 +91,10 @@
     }
 
     async function archiveGoal(goalId: string) {
+        archivedIds = new Set(archivedIds).add(goalId);
         const [err, response] = await to(fetch(`/api/user/${user.id}/running-goals/${goalId}`, { method: 'DELETE' }));
         if (err || !response?.ok) {
+            archivedIds = new Set([...archivedIds].filter((id) => id !== goalId));
             makeToast(toastStore, m.goal_archive_failed(), 'variant-filled-error');
             return;
         }
