@@ -123,6 +123,19 @@ describe('recut: goal date', () => {
         expect(result.weeks[result.weeks.length - 1].endDate).toBe(endForWeeks(19));
     });
 
+    it('scales the lifts of a last week that changes length, both ways', () => {
+        const goal = { isRace: false, distanceM: null };
+        const lastLifts = (from: string, to: string) => {
+            const result = recut(input(layout({ goal, endDate: from }), 2, { endDate: to }, { goal, endDate: from }));
+            expect(result.kind).toBe('absorbed');
+            return result.kind === 'absorbed' ? result.weeks[result.weeks.length - 1].strengthSessionTarget : null;
+        };
+        // Same weeks, last one cut from 7 days to 3.
+        expect(lastLifts(endForWeeks(20), addDays(endForWeeks(20), -4))).toBe(0);
+        // One week fewer, last one grows from 3 days to 7.
+        expect(lastLifts(addDays(endForWeeks(20), 3), endForWeeks(20))).toBe(1);
+    });
+
     it('takes the week from a lead-in that is not underway first', () => {
         // A kept week of an earlier phase, then a fresh lead-in after it (as a past recut leaves it).
         const tail = layout({ startDate: addDays(MONDAY, 7), endDate: endForWeeks(20) });

@@ -380,15 +380,6 @@ export function layoutHorizon(input: LayoutInput): LayoutResult {
         const slot = weekPhase[i];
         const unit: VolumeUnit = slot.def?.volumeUnit ?? 'MINUTES';
         const { isTaper, isCutback } = flags[i];
-        let strength = atGymLevel(
-            slot.def ? STRENGTH[slot.def.strengthKind].value : STRENGTH.leadIn.value,
-            input.gymLevel ?? 'STANDARD',
-        );
-        if (isCutback && strength > 0) {
-            strength = Math.max(STRENGTH.cutbackFloor.value, strength - STRENGTH.cutbackReduction.value);
-        }
-        if (isTaper) strength = Math.min(strength, STRENGTH.taperMax.value);
-        if (i === n - 1 && goal.isRace) strength = STRENGTH.raceWeek.value;
         return {
             index: i,
             phaseOrdinal: slots.indexOf(slot),
@@ -399,7 +390,14 @@ export function layoutHorizon(input: LayoutInput): LayoutResult {
             isTaper,
             volumeTarget: roundVolume((raw[i] * g.inHorizonDays) / 7, unit),
             volumeUnit: unit,
-            strengthSessionTarget: strength,
+            strengthSessionTarget: strengthTarget({
+                def: slot.def,
+                gymLevel: input.gymLevel,
+                isCutback,
+                isTaper,
+                isRaceWeek: i === n - 1 && goal.isRace,
+                inHorizonDays: g.inHorizonDays,
+            }),
         };
     });
 
@@ -417,6 +415,26 @@ export function layoutHorizon(input: LayoutInput): LayoutResult {
         ok: true,
         layout: { phases, weeks, leadIn: leadInKind, timeTrial, losses: compressionLosses(school, compression) },
     };
+}
+
+/** Lifts in one week. A partial week gets its share, like its volume and its budget (#450). */
+export function strengthTarget(week: {
+    /** Null in the lead-in. */
+    def: Pick<PhaseDefinition, 'strengthKind'> | null;
+    gymLevel?: GymLevel;
+    isCutback: boolean;
+    isTaper: boolean;
+    isRaceWeek: boolean;
+    inHorizonDays: number;
+}): number {
+    if (week.isRaceWeek) return STRENGTH.raceWeek.value;
+    const base = week.def ? STRENGTH[week.def.strengthKind].value : STRENGTH.leadIn.value;
+    let target = atGymLevel(base, week.gymLevel ?? 'STANDARD');
+    if (week.isCutback && target > 0) {
+        target = Math.max(STRENGTH.cutbackFloor.value, target - STRENGTH.cutbackReduction.value);
+    }
+    if (week.isTaper) target = Math.min(target, STRENGTH.taperMax.value);
+    return Math.round((target * week.inHorizonDays) / 7);
 }
 
 /** The phase's strength target at the athlete's gym level (#452). */
