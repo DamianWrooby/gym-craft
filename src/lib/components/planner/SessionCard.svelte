@@ -2,7 +2,8 @@
     import { m } from '$lib/paraglide/messages.js';
     import InfoTooltip from '$lib/components/info-tooltip/InfoTooltip.svelte';
     import { otherEffortLabel, otherModalityLabel } from '$lib/i18n/labels';
-    import { invalidateAll } from '$app/navigation';
+    import { discardDraft, sessionDrafts } from '$lib/planner/session-drafts';
+    import { refreshPlan } from '$lib/planner/refresh-plan';
     import { getModalStore } from '@skeletonlabs/skeleton';
     import SportIcon from '$lib/components/sport-icon/SportIcon.svelte';
     import SessionForm from './SessionForm.svelte';
@@ -24,7 +25,8 @@
     import type { SchoolDefinition } from '$lib/planner/schools/types';
     import type { PlanViewActivity, PlanViewSession, PlanViewWeek } from '$lib/planner/plan-view';
 
-    export let session: PlanViewSession;
+    let stored: PlanViewSession;
+    export { stored as session };
     export let schoolId: string | null;
     /** Set where the athlete can act on the session; read-only views leave it out. */
     export let actions: {
@@ -34,6 +36,13 @@
         /** Set in the current week only: links are fixed once the week is over. */
         activities: PlanViewActivity[] | null;
     } | null = null;
+
+    /** The change a click asked for, shown until the server's state replaces it. */
+    let expected: Partial<PlanViewSession> | null = null;
+    $: session = expected ? { ...stored, notConfirmed: false, ...expected } : stored;
+    $: draft = $sessionDrafts.find((d) => d.expected.id === stored.id);
+    $: failedEdit = draft?.state === 'FAILED' ? draft : null;
+    $: saving = expected != null || draft?.state === 'SAVING';
 
     $: body = session.body;
     $: running = 'steps' in body ? body : null;
@@ -65,25 +74,27 @@
         const result = await action();
         busy = false;
         if ('error' in result) message = result.error;
-        else await invalidateAll();
+        else await refreshPlan();
     }
 
     /**
-     * Shows the expected session state at once, then sends the request. The page reload after a
-     * success replaces the prop with the server's state; a failure puts the old state back.
+     * Shows the expected session state at once, then sends the request. It stays until the reload
+     * brings the server's state; a failure puts the stored state back.
      */
     async function runOptimistic(
-        expected: Partial<PlanViewSession>,
+        change: Partial<PlanViewSession>,
         action: () => Promise<{ ok: true } | { error: string }>,
     ) {
-        const previous = session;
-        session = { ...session, notConfirmed: false, ...expected };
+        if (saving) return;
+        expected = change;
         message = null;
-        const result = await action();
-        if ('error' in result) {
-            session = previous;
-            message = result.error;
-        } else await invalidateAll();
+        try {
+            const result = await action();
+            if ('error' in result) message = result.error;
+            else await refreshPlan();
+        } finally {
+            expected = null;
+        }
     }
 
     const mark = (status: 'DONE' | 'SKIPPED' | 'PLANNED') =>
@@ -125,7 +136,12 @@
     }
 </script>
 
-<article class="gc-session" data-kind={session.kind} data-status={session.status} aria-label={body.title}>
+<article
+    class="gc-session"
+    data-kind={session.kind}
+    data-status={session.status}
+    aria-label={body.title}
+    aria-busy={saving}>
     <header class="flex items-start gap-2">
         <span class="mt-0.5 {session.kind === 'STRENGTH' ? 'text-rose-400' : 'text-sky-300'}" title={session.kind}>
             {#if session.kind === 'OTHER'}
@@ -186,7 +202,20 @@
     {/if}
 
     {#if actions}
-        {#if editing}
+        {#if saving}
+            <p class="mt-1 text-xs text-sky-300" role="status">{m.common_saving()}</p>
+        {:else if failedEdit}
+            {@const failed = failedEdit}
+            {#key failed.key}
+                <SessionForm
+                    userId={actions.userId}
+                    week={actions.week}
+                    school={actions.school}
+                    {session}
+                    draft={failed}
+                    on:close={() => discardDraft(failed.key)} />
+            {/key}
+        {:else if editing}
             <SessionForm
                 userId={actions.userId}
                 week={actions.week}

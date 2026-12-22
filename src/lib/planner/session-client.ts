@@ -4,11 +4,13 @@ import { m } from '$lib/paraglide/messages.js';
 type Outcome = { ok: true } | { error: string };
 
 async function send(url: string, method: string, body: unknown, fallback: string): Promise<Outcome> {
+    // Offline, fetch rejects; the caller must still roll back.
     const response = await fetch(url, {
         method,
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
-    });
+    }).catch(() => null);
+    if (!response) return { error: fallback };
     if (response.ok) return { ok: true };
     const json = await response.json().catch(() => null);
     return { error: json?.message ?? fallback };

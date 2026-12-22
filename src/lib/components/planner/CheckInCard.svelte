@@ -2,7 +2,7 @@
     import { m } from '$lib/paraglide/messages.js';
     import InfoTooltip from '$lib/components/info-tooltip/InfoTooltip.svelte';
     // Daily one-tap check-in (story 77) and the revision it may propose (story 78).
-    import { invalidateAll } from '$app/navigation';
+    import { refreshPlan } from '$lib/planner/refresh-plan';
     import { CHECK_IN_REASONS, FEELINGS, type CheckInReason, type Feeling } from '$lib/planner/core/check-in';
     import { dismissCheckInProposal, requestRevision, saveCheckIn } from '$lib/planner/adapt-client';
     import type { AdaptView } from '$lib/planner/adapt-view';
@@ -29,28 +29,41 @@
     let busy = false;
     let error: string | null = null;
 
-    async function save(feeling: Feeling, reason: CheckInReason | null = null) {
+    /** What a click asked for, shown until the server's state replaces it. */
+    let expected: Partial<AdaptView['checkIn']> | null = null;
+    $: shown = { ...checkIn, ...expected };
+
+    async function runOptimistic(
+        change: Partial<AdaptView['checkIn']>,
+        action: () => Promise<{ ok: true } | { error: string }>,
+    ) {
+        if (busy) return;
         busy = true;
+        expected = change;
         error = null;
-        const result = await saveCheckIn(userId, feeling, reason);
-        if ('error' in result) error = result.error;
-        choosingReason = false;
-        await invalidateAll();
-        busy = false;
+        try {
+            const result = await action();
+            if ('error' in result) error = result.error;
+            else await refreshPlan();
+        } finally {
+            expected = null;
+            busy = false;
+        }
     }
+
+    function save(feeling: Feeling, reason: CheckInReason | null = null) {
+        choosingReason = false;
+        return runOptimistic({ today: { feeling, reason } }, () => saveCheckIn(userId, feeling, reason));
+    }
+
+    const dismiss = () =>
+        runOptimistic({ proposal: { ...checkIn.proposal, proposed: false } }, () => dismissCheckInProposal(userId));
 
     async function confirm() {
         busy = true;
         const result = await requestRevision(userId, 'CHECK_IN');
         if ('error' in result) error = result.error;
-        await invalidateAll();
-        busy = false;
-    }
-
-    async function dismiss() {
-        busy = true;
-        await dismissCheckInProposal(userId);
-        await invalidateAll();
+        await refreshPlan();
         busy = false;
     }
 </script>
@@ -65,7 +78,7 @@
             <button
                 type="button"
                 class="gc-ghost gc-choice"
-                aria-pressed={checkIn.today?.feeling === feeling}
+                aria-pressed={shown.today?.feeling === feeling}
                 disabled={busy}
                 on:click={() => (feeling === 'POOR' ? (choosingReason = true) : save(feeling))}>
                 {FEELING_LABELS[feeling]()}
@@ -83,20 +96,21 @@
             <button type="button" class="gc-ghost" disabled={busy} on:click={() => save('POOR')}
                 >{m.checkin_skip()}</button>
         </div>
-    {:else if checkIn.today}
+    {:else if shown.today}
         <p class="text-sm text-slate-400">
-            {m.checkin_today({ feeling: FEELING_LABELS[checkIn.today.feeling]() })}{checkIn.today.reason
-                ? ` · ${REASON_LABELS[checkIn.today.reason]()}`
+            {m.checkin_today({ feeling: FEELING_LABELS[shown.today.feeling]() })}{shown.today.reason
+                ? ` · ${REASON_LABELS[shown.today.reason]()}`
                 : ''}
+            {#if expected}<span class="text-sky-300" role="status">· {m.common_saving()}</span>{/if}
         </p>
     {/if}
 
-    {#if checkIn.proposal.proposed && !revisionPending}
+    {#if shown.proposal.proposed && !revisionPending}
         <div class="space-y-2 border-t border-slate-700/60 pt-3" role="status">
             <p class="text-sm text-amber-200">
-                {checkIn.proposal.illDay
+                {shown.proposal.illDay
                     ? m.checkin_proposal_ill()
-                    : m.checkin_proposal_poor({ days: checkIn.proposal.poorDays })}
+                    : m.checkin_proposal_poor({ days: shown.proposal.poorDays })}
             </p>
             <div class="flex flex-wrap gap-2">
                 <button type="button" class="gc-button" disabled={busy} on:click={confirm}
