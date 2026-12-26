@@ -9,7 +9,7 @@
     // The current week's revision (stories 69–75): runs one in flight, shows the verdict in numbers,
     // lets the athlete ask for one, and keeps the "what changed" view.
     import { onDestroy } from 'svelte';
-    import { invalidateAll } from '$app/navigation';
+    import { refreshPlan } from '$lib/planner/refresh-plan';
     import { finalizeRevision, requestRevision, retryRevision, runRevision } from '$lib/planner/adapt-client';
     import type { AdaptRevision, SupersededSession } from '$lib/planner/adapt-view';
 
@@ -39,9 +39,12 @@
         if (started.has(requestId)) return;
         started.add(requestId);
         if (status === 'PENDING' && proxySession) {
-            await runRevision({ userId, weekId: revision.weekId, aiRequestId: requestId, session: proxySession });
+            const input = { userId, weekId: revision.weekId, aiRequestId: requestId, session: proxySession };
+            const result = await runRevision(input);
+            // Offline a reload would only bring an error page: poll until the server answers.
+            if (result.revision === 'PENDING' && result.offline) return schedulePoll(requestId);
             started.delete(requestId);
-            await invalidateAll();
+            await refreshPlan();
         } else {
             // Another tab or an earlier visit is running it: wait for the row to finish.
             schedulePoll(requestId);
@@ -57,7 +60,7 @@
                 return;
             }
             started.delete(requestId);
-            await invalidateAll();
+            await refreshPlan();
         }, POLL_MS);
     }
 
@@ -67,7 +70,7 @@
         const result = await requestRevision(userId, 'ATHLETE');
         if ('error' in result) message = result.error;
         else if (result.kind === 'no-change') message = m.revision_nothing_left();
-        await invalidateAll();
+        if (!('offline' in result && result.offline)) await refreshPlan();
         busy = false;
     }
 
@@ -76,7 +79,7 @@
         message = null;
         const result = await retryRevision(userId, revision.weekId);
         if ('error' in result) message = result.error;
-        await invalidateAll();
+        if (!('offline' in result && result.offline)) await refreshPlan();
         busy = false;
     }
 

@@ -470,6 +470,7 @@
     "pull_outlook_question": "How does week {n} look?",
     "pull_writing": "Writing the week…",
     "pull_wait": "This takes up to a minute. You can close this tab.",
+    "pull_offline": "Week {n} was requested, but the connection dropped. Reload the page when you are back online.",
     "recut_aria": "Recut the plan",
     "recut_intro": "A recut re-lays only the weeks not written yet. Weeks you trained stay as they are.",
     "recut_goal_date": "Goal date",

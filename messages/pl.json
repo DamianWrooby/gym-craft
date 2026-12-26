@@ -470,6 +470,7 @@
     "pull_outlook_question": "Jak wygląda tydzień {n}?",
     "pull_writing": "Rozpisywanie tygodnia…",
     "pull_wait": "To potrwa do minuty. Możesz zamknąć tę kartę.",
+    "pull_offline": "Poprosiliśmy o tydzień {n}, ale połączenie zostało przerwane. Odśwież stronę, gdy znów będziesz online.",
     "recut_aria": "Ponowne dostosowanie planu",
     "recut_intro": "Ponowne dostosowanie zmienia tylko tygodnie, które nie są jeszcze rozpisane. Tygodnie, w których trenowałeś, zostają bez zmian.",
     "recut_goal_date": "Data celu",

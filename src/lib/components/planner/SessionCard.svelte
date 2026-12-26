@@ -68,15 +68,6 @@
     let ttMinutes: number | null = null;
     let ttSeconds: number | null = null;
 
-    async function run(action: () => Promise<{ ok: true } | { error: string }>) {
-        busy = true;
-        message = null;
-        const result = await action();
-        busy = false;
-        if ('error' in result) message = result.error;
-        else await refreshPlan();
-    }
-
     /**
      * Shows the expected session state at once, then sends the request. It stays until the reload
      * brings the server's state; a failure puts the stored state back.
@@ -112,7 +103,7 @@
 
     function saveTimeTrial() {
         const timeSec = Math.round((ttMinutes ?? 0) * 60 + (ttSeconds ?? 0));
-        run(() => recordTimeTrial(actions!.userId, session.id, timeSec));
+        return runOptimistic({ status: 'DONE' }, () => recordTimeTrial(actions!.userId, session.id, timeSec));
     }
 
     async function sendToGarmin() {

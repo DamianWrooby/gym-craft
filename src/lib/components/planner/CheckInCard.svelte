@@ -61,9 +61,11 @@
 
     async function confirm() {
         busy = true;
+        error = null;
         const result = await requestRevision(userId, 'CHECK_IN');
         if ('error' in result) error = result.error;
-        await refreshPlan();
+        // Offline a reload would only bring an error page.
+        if (!('offline' in result && result.offline)) await refreshPlan();
         busy = false;
     }
 </script>

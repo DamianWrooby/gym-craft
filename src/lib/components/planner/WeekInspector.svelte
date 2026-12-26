@@ -13,6 +13,7 @@
     import type { AdaptView } from '$lib/planner/adapt-view';
     import ConflictNote from './ConflictNote.svelte';
     import { discardDraft, sessionDrafts, withDrafts } from '$lib/planner/session-drafts';
+    import { weekAnswers, withAnswer } from '$lib/planner/week-decisions';
     import SessionForm from './SessionForm.svelte';
     import { getSchool } from '$lib/planner/schools/catalogue';
     import { displaySchool } from '$lib/i18n/school-text';
@@ -27,8 +28,8 @@
     export let adapt: AdaptView | null = null;
 
     $: week = plan.weeks[index];
-    // Sessions being saved show at once. The budget bar keeps the stored week: only the server costs a session.
-    $: shownWeek = withDrafts(week, $sessionDrafts);
+    // Answers and sessions being saved show at once. The budget bar keeps the stored week: only the server costs a session.
+    $: shownWeek = withDrafts(withAnswer(week, $weekAnswers[week.id]), $sessionDrafts);
     $: failedAdds = $sessionDrafts.filter((d) => d.weekId === week.id && !d.sessionId && d.state === 'FAILED');
     $: phase = plan.phases.find((p) => p.ordinal === week.phaseOrdinal)!;
     $: fixtures = plan.fixtures.filter((f) => f.weekIndex === index);
@@ -122,7 +123,7 @@
     </div>
 
     {#if week.generation === 'GENERATED'}
-        <ConflictNote {week} schoolName={plan.school.name} {userId} keptWeeks={plan.keptWeeks} on:recut />
+        <ConflictNote week={shownWeek} schoolName={plan.school.name} {userId} keptWeeks={plan.keptWeeks} on:recut />
         {#if adapt?.revision}
             {#key adapt.revision.request?.id}
                 <RevisionPanel

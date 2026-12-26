@@ -7,8 +7,9 @@ vi.mock('$app/navigation', () => nav);
 vi.mock('$env/static/public', () => ({ PUBLIC_APP_ENV: 'development' }));
 vi.mock('@skeletonlabs/skeleton', async (original) => ({ ...(await original<object>()), getModalStore: () => ({}) }));
 
-import { toPlanView, type PlanView, type PlanViewSession } from '$lib/planner/plan-view';
+import { toPlanView, type PlanView, type PlanViewSession, type PlanViewWeek } from '$lib/planner/plan-view';
 import { discardDraft, sessionDrafts } from '$lib/planner/session-drafts';
+import { weekAnswers } from '$lib/planner/week-decisions';
 import WeekInspector from './WeekInspector.svelte';
 
 const ride = (id: string, title: string, scheduledDate: string): PlanViewSession => ({
@@ -25,7 +26,7 @@ const ride = (id: string, title: string, scheduledDate: string): PlanViewSession
     body: { bodyVersion: 1, title, modality: 'ride', durationMin: 45, effort: 'easy' },
 });
 
-function planWith(sessions: PlanViewSession[]): PlanView {
+function planWith(sessions: PlanViewSession[], changes: Partial<PlanViewWeek> = {}): PlanView {
     const week = {
         id: 'week-1',
         startDate: '2026-10-12',
@@ -43,6 +44,7 @@ function planWith(sessions: PlanViewSession[]): PlanView {
         budget: { struck: false, recoveryBudget: null, chronicLoad: null, chronicFallbackShare: null, absence: null },
         conflict: null,
         decision: null,
+        ...changes,
     };
     const phase = { ordinal: 0, name: 'Early Quality', intent: 'x', source: 'SCHOOL' as const, school: 'DANIELS' };
     const dates = { startDate: '2026-10-12', endDate: '2026-10-18' };
@@ -64,11 +66,16 @@ let answers: ((response: Response) => void)[];
 const ok = () => new Response('{"data":{}}');
 const refused = (message: string) => new Response(JSON.stringify({ message }), { status: 400 });
 
-function show(sessions: PlanViewSession[]) {
-    const view = render(WeekInspector, { plan: planWith(sessions), index: 0, userId: 'user-1', proxySession: null });
+function show(sessions: PlanViewSession[], changes: Partial<PlanViewWeek> = {}) {
+    const view = render(WeekInspector, {
+        plan: planWith(sessions, changes),
+        index: 0,
+        userId: 'user-1',
+        proxySession: null,
+    });
     // The reload after a save hands the page the server's sessions.
-    const serverHas = (next: PlanViewSession[]) =>
-        nav.invalidate.mockImplementation(async () => view.component.$set({ plan: planWith(next) }));
+    const serverHas = (next: PlanViewSession[], changed: Partial<PlanViewWeek> = {}) =>
+        nav.invalidate.mockImplementation(async () => view.component.$set({ plan: planWith(next, changed) }));
     return { serverHas };
 }
 
@@ -205,5 +212,106 @@ describe('edit a session', () => {
         answers[0](refused('no'));
         await waitFor(() => expect(day(1).getByRole('article')).toHaveAttribute('data-status', 'PLANNED'));
         expect(day(1).getByText('no')).toBeInTheDocument();
+    });
+});
+
+describe('answer a budget ask', () => {
+    const conflict: PlanViewWeek['conflict'] = {
+        placement: null,
+        budget: {
+            kind: 'ASK',
+            schoolFit: false,
+            removed: [{ scheduledDate: '2026-10-13', sequence: 0 }],
+            keySession: { scheduledDate: '2026-10-14', sequence: 0 },
+            facts: {
+                plannedTotal: 330,
+                budget: 300,
+                overspend: 30,
+                stillOver: 30,
+                removed: [{ title: 'Easy', plannedLoad: 20, cutKey: 'easy' }],
+                offered: { title: 'Hard', plannedLoad: 118, options: ['DROP', 'DOWNGRADE', 'KEEP'] },
+                cutOrder: ['easy'],
+                protected: ['Long'],
+                fallbackShare: 0,
+            },
+        },
+    };
+    const easy = ride('easy', 'Easy', '2026-10-13');
+    const hard = ride('hard', 'Hard', '2026-10-14');
+    const long = ride('long', 'Long', '2026-10-17');
+    const all = [easy, hard, long];
+
+    it.each([
+        ['Drop Hard', [long]],
+        ['Downgrade Hard one intensity step', [hard, long]],
+        [/Keep the week/, all],
+    ])('%s: shows the week the server will store', async (name, left) => {
+        const { serverHas } = show(all, { conflict, decision: 'PENDING' });
+        await fireEvent.click(screen.getByRole('button', { name }));
+        expect(cards()).toEqual(left.map((s) => s.body.title));
+        expect(screen.queryByRole('alert')).toBeNull();
+        expect(screen.getByRole('status')).toHaveTextContent('Saving');
+
+        serverHas(left, { conflict, decision: 'KEPT' });
+        answers[0](ok());
+        await waitFor(() => expect(get(weekAnswers)).toEqual({}));
+        expect(screen.queryByText('Saving…')).toBeNull();
+        expect(cards()).toEqual(left.map((s) => s.body.title));
+        expect(fetch).toHaveBeenCalledOnce();
+    });
+
+    it('brings the question and the sessions back on a failure', async () => {
+        show(all, { conflict, decision: 'PENDING' });
+        await fireEvent.click(screen.getByRole('button', { name: 'Drop Hard' }));
+        answers[0](refused('Server says no'));
+        expect(await screen.findByRole('alert')).toHaveTextContent('Server says no');
+        expect(cards()).toEqual(['Easy', 'Hard', 'Long']);
+        expect(screen.getByRole('button', { name: 'Drop Hard' })).toBeEnabled();
+    });
+
+    it('keeps a finished session when the week is rewritten', async () => {
+        const placement = {
+            removed: [],
+            violations: ['Two key sessions fall on consecutive days'],
+            cutOrder: ['easy'],
+            protected: [],
+            asked: { title: 'Hard', plannedLoad: 90, keySession: 'hard', options: ['DROP', 'REWRITE'] as const },
+        };
+        show([{ ...easy, status: 'DONE' }, long], {
+            conflict: { placement, budget: null } as unknown as PlanViewWeek['conflict'],
+            decision: 'PENDING',
+        });
+        await fireEvent.click(screen.getByRole('button', { name: 'Rewrite the week' }));
+        expect(cards()).toEqual(['Easy']);
+        answers[0](refused('no'));
+        expect(await screen.findByRole('alert')).toHaveTextContent('no');
+        expect(cards()).toEqual(['Easy', 'Long']);
+    });
+});
+
+describe('record a time trial', () => {
+    const run: PlanViewSession = {
+        ...ride('tt', 'Time trial', '2026-10-13'),
+        kind: 'RUNNING',
+        body: {
+            bodyVersion: 1,
+            title: 'Time trial',
+            keySession: null,
+            reason: null,
+            cutKey: null,
+            steps: [{ label: 'E', distanceM: 5000 }],
+        },
+    };
+
+    it('marks the run done at once and gives the typed time back on a failure', async () => {
+        show([run], { timeTrialDistanceM: 5000 });
+        await fireEvent.input(screen.getByLabelText('Minutes'), { target: { value: '22' } });
+        await fireEvent.click(screen.getByRole('button', { name: 'Save the time-trial result' }));
+        expect(screen.getByRole('article')).toHaveAttribute('data-status', 'DONE');
+        expect(screen.queryByLabelText('Minutes')).toBeNull();
+        answers[0](refused('no'));
+        expect(await screen.findByText('no')).toBeInTheDocument();
+        expect(screen.getByRole('article')).toHaveAttribute('data-status', 'PLANNED');
+        expect(screen.getByLabelText('Minutes')).toHaveValue(22);
     });
 });

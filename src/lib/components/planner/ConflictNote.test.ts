@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ConflictFacts, ConflictRecord } from '$lib/planner/core/conflict';
 
-vi.mock('$app/navigation', () => ({ invalidateAll: vi.fn(async () => undefined) }));
+vi.mock('$app/navigation', () => ({ invalidate: vi.fn(async () => undefined) }));
 const client = vi.hoisted(() => ({ answerDecision: vi.fn(async () => ({ ok: true })) }));
 vi.mock('$lib/planner/generation-client', () => client);
 
