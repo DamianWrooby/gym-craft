@@ -1,7 +1,7 @@
 <script lang="ts">
     import { m } from '$lib/paraglide/messages.js';
     import InfoTooltip from '$lib/components/info-tooltip/InfoTooltip.svelte';
-    import { invalidateAll } from '$app/navigation';
+    import { refreshPlan } from '$lib/planner/refresh-plan';
     import { generateWeek, pullWeek } from '$lib/planner/generation-client';
     import { WEEK_OUTLOOKS, type WeekOutlook } from '$lib/planner/core/pull';
     import type { PlanView } from '$lib/planner/plan-view';
@@ -24,6 +24,8 @@
     let outlook: WeekOutlook = 'NORMAL';
     let marks: Record<string, 'DONE' | 'SKIPPED'> = {};
     let busy = false;
+    /** The server took the request, so it can't be sent again. */
+    let started = false;
     let error: string | null = null;
     $: allMarked = pull.unconfirmed.every((s) => marks[s.id]);
 
@@ -38,9 +40,18 @@
             return;
         }
         if (proxySession) {
-            await generateWeek({ userId, weekId: week.id, aiRequestId: result.aiRequestId, session: proxySession });
+            const { weekIndex } = pull;
+            const input = { userId, weekId: week.id, aiRequestId: result.aiRequestId, session: proxySession };
+            const run = await generateWeek(input);
+            // Offline a reload would only bring an error page; the week finishes on the next visit.
+            if (run.generation === 'PENDING' && run.offline) {
+                started = true;
+                error = m.pull_offline({ n: weekIndex + 1 });
+                busy = false;
+                return;
+            }
         }
-        await invalidateAll();
+        await refreshPlan();
         busy = false;
     }
 </script>
@@ -64,6 +75,7 @@
                                     type="button"
                                     class={marks[session.id] === status ? 'gc-button' : 'gc-ghost'}
                                     aria-pressed={marks[session.id] === status}
+                                    disabled={busy || started}
                                     on:click={() => (marks = { ...marks, [session.id]: status })}>
                                     {status === 'DONE' ? m.session_done() : m.session_skipped()}
                                 </button>
@@ -83,6 +95,7 @@
                     type="button"
                     class={outlook === option ? 'gc-button' : 'gc-ghost'}
                     aria-pressed={outlook === option}
+                    disabled={busy || started}
                     on:click={() => (outlook = option)}>
                     {OUTLOOK_NAMES[option]()}
                 </button>
@@ -90,7 +103,7 @@
         </div>
     </fieldset>
 
-    <button type="button" class="gc-button" disabled={busy || !allMarked} on:click={submit}>
+    <button type="button" class="gc-button" disabled={busy || started || !allMarked} on:click={submit}>
         {busy ? m.pull_writing() : m.pull_write_week({ n: pull.weekIndex + 1 })}
     </button>
     {#if busy}<p class="text-sm text-slate-400">{m.pull_wait()}</p>{/if}

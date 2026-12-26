@@ -3,8 +3,7 @@
     // Every trim and every ask states the numbers, the action, why that session and what was
     // protected (ADR 0013). A silent trim is one line that expands.
     import { createEventDispatcher } from 'svelte';
-    import { invalidateAll } from '$app/navigation';
-    import { answerDecision } from '$lib/planner/generation-client';
+    import { submitAnswer, weekAnswers } from '$lib/planner/week-decisions';
     import type { DecisionOption } from '$lib/planner/core/conflict';
     import type { PlanViewWeek } from '$lib/planner/plan-view';
 
@@ -31,23 +30,18 @@
     $: placement = week.conflict?.placement ?? null;
     $: asked = placement?.asked ?? null;
     $: budget = week.conflict?.budget ?? null;
-    let saving = false;
-    let error: string | null = null;
+    $: answered = $weekAnswers[week.id];
+    $: saving = answered?.state === 'SAVING';
+    $: error = answered?.state === 'FAILED' ? answered.error : null;
 
     const titles = (items: { title: string }[]) => items.map((i) => i.title).join(', ');
     const trimp = (n: number) => `${Math.round(n)} TRIMP`;
     const pct = (share: number) => `${Math.round(share * 100)}%`;
 
-    async function answer(choice: DecisionOption) {
-        saving = true;
-        error = null;
-        const result = await answerDecision(userId, week.id, choice);
-        if ('error' in result) error = result.error;
-        else await invalidateAll();
-        saving = false;
-    }
+    const answer = (choice: DecisionOption) => submitAnswer(userId, week.id, choice);
 </script>
 
+{#if saving}<p class="text-xs text-sky-300" role="status">{m.common_saving()}</p>{/if}
 {#if placement && asked && week.decision === 'PENDING'}
     <div class="gc-stat space-y-2" role="alert">
         <p class="text-sm text-slate-100">

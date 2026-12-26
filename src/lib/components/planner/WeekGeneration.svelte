@@ -6,7 +6,7 @@
 <script lang="ts">
     import { m } from '$lib/paraglide/messages.js';
     import { onDestroy } from 'svelte';
-    import { invalidateAll } from '$app/navigation';
+    import { refreshPlan } from '$lib/planner/refresh-plan';
     import { finalizeWeek, generateWeek, retryWeek } from '$lib/planner/generation-client';
     import type { PlanViewWeek } from '$lib/planner/plan-view';
 
@@ -31,9 +31,12 @@
         if (started.has(requestId)) return;
         started.add(requestId);
         if (status === 'PENDING' && proxySession) {
-            await generateWeek({ userId, weekId: week.id, aiRequestId: requestId, session: proxySession });
+            const input = { userId, weekId: week.id, aiRequestId: requestId, session: proxySession };
+            const result = await generateWeek(input);
+            // Offline a reload would only bring an error page: poll until the server answers.
+            if (result.generation === 'PENDING' && result.offline) return schedulePoll(requestId);
             started.delete(requestId);
-            await invalidateAll();
+            await refreshPlan();
         } else {
             // Another tab or an earlier visit is running it: wait for the row to finish.
             schedulePoll(requestId);
@@ -49,7 +52,7 @@
                 return;
             }
             started.delete(requestId);
-            await invalidateAll();
+            await refreshPlan();
         }, POLL_MS);
     }
 
@@ -62,7 +65,7 @@
             retrying = false;
             return;
         }
-        await invalidateAll();
+        await refreshPlan();
         retrying = false;
     }
 
