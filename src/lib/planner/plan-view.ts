@@ -23,6 +23,8 @@ export interface PlanViewSession {
     activityId: string | null;
     /** Past, unlinked, and neither marked done nor skipped (CONTEXT.md "Not confirmed"). */
     notConfirmed: boolean;
+    /** Added by the athlete, not an edit of a session the plan wrote. Only these can be deleted. */
+    addedByAthlete: boolean;
     body: RunningBody | StrengthBody | OtherBody;
 }
 

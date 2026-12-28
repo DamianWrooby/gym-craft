@@ -13,11 +13,17 @@ const tx = vi.hoisted(() => ({ plannedSession: { updateMany: vi.fn(), create: vi
 const db = vi.hoisted(() => ({
     $transaction: vi.fn(),
     plan: { findFirst: vi.fn() },
-    plannedSession: { findUnique: vi.fn(), update: vi.fn(), updateMany: vi.fn(), count: vi.fn() },
+    plannedSession: {
+        findUnique: vi.fn(),
+        update: vi.fn(),
+        updateMany: vi.fn(),
+        aggregate: vi.fn(),
+        deleteMany: vi.fn(),
+    },
 }));
 vi.mock('$lib/database', () => ({ db }));
 
-import { PATCH } from './+server';
+import { DELETE, PATCH } from './+server';
 
 const userId = 'user-1';
 const locals = { user: { id: userId } } as unknown as App.Locals;
@@ -104,6 +110,17 @@ describe('PATCH /api/user/[id]/plan/sessions/[sessionId]', () => {
         expect(tx.plannedSession.create).not.toHaveBeenCalled();
     });
 
+    it('puts a moved session after the last one of its new day, also when a deleted one left a gap', async () => {
+        db.plannedSession.findUnique.mockResolvedValue({ ...aiRun, origin: 'ATHLETE' });
+        db.plannedSession.aggregate.mockResolvedValue({ _max: { sequence: 2 } });
+        await call({ ...edit, date: '2026-10-23' });
+        expect(db.plannedSession.updateMany.mock.calls[0][0].data.sequence).toBe(3);
+
+        db.plannedSession.aggregate.mockResolvedValue({ _max: { sequence: null } });
+        await call({ ...edit, date: '2026-10-24' });
+        expect(db.plannedSession.updateMany.mock.calls[1][0].data.sequence).toBe(0);
+    });
+
     it('refuses another user', async () => {
         expect((await call(edit, 'someone-else')).status).toBe(403);
     });
@@ -117,5 +134,58 @@ describe('PATCH /api/user/[id]/plan/sessions/[sessionId]', () => {
     it('refuses to edit a session already done', async () => {
         db.plannedSession.findUnique.mockResolvedValue({ ...aiRun, status: 'DONE' });
         expect((await call(edit)).status).toBe(409);
+    });
+});
+
+describe('DELETE /api/user/[id]/plan/sessions/[sessionId]', () => {
+    const own = { ...aiRun, id: 'own-1', origin: 'ATHLETE', planWeek: { decision: null, conflict: null } };
+    const ask = (sequence: number) => ({
+        placement: null,
+        budget: { kind: 'ASK', removed: [], keySession: { scheduledDate: '2026-10-22', sequence } },
+    });
+    const remove = (id = userId) => DELETE({ params: { id, sessionId: 'own-1' }, locals });
+
+    beforeEach(() => {
+        vi.resetAllMocks();
+        db.plannedSession.findUnique.mockResolvedValue(own);
+        db.plannedSession.deleteMany.mockResolvedValue({ count: 1 });
+    });
+
+    it('deletes only a session the athlete added, still not done and not linked', async () => {
+        expect((await remove()).status).toBe(200);
+        expect(db.plannedSession.deleteMany).toHaveBeenCalledWith({
+            where: {
+                id: 'own-1',
+                origin: 'ATHLETE',
+                supersedesId: null,
+                activityId: null,
+                status: { in: ['PLANNED', 'SKIPPED'] },
+            },
+        });
+    });
+
+    it('answers that it cannot be deleted when those conditions do not hold', async () => {
+        db.plannedSession.deleteMany.mockResolvedValue({ count: 0 });
+        expect((await remove()).status).toBe(409);
+    });
+
+    it('keeps a session the week asks about until the athlete answers', async () => {
+        const inWeek = (decision: string, sequence: number) =>
+            db.plannedSession.findUnique.mockResolvedValue({ ...own, planWeek: { decision, conflict: ask(sequence) } });
+        inWeek('PENDING', 0);
+        expect((await remove()).status).toBe(409);
+        expect(db.plannedSession.deleteMany).not.toHaveBeenCalled();
+
+        inWeek('PENDING', 1);
+        expect((await remove()).status).toBe(200);
+        inWeek('KEPT', 0);
+        expect((await remove()).status).toBe(200);
+    });
+
+    it('refuses another user and hides their session', async () => {
+        expect((await remove('someone-else')).status).toBe(403);
+        db.plannedSession.findUnique.mockResolvedValue({ ...own, userId: 'someone-else' });
+        expect((await remove()).status).toBe(404);
+        expect(db.plannedSession.deleteMany).not.toHaveBeenCalled();
     });
 });

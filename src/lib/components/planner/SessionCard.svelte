@@ -2,7 +2,7 @@
     import { m } from '$lib/paraglide/messages.js';
     import InfoTooltip from '$lib/components/info-tooltip/InfoTooltip.svelte';
     import { otherEffortLabel, otherModalityLabel } from '$lib/i18n/labels';
-    import { discardDraft, sessionDrafts } from '$lib/planner/session-drafts';
+    import { discardDraft, sessionDrafts, submitDelete } from '$lib/planner/session-drafts';
     import { refreshPlan } from '$lib/planner/refresh-plan';
     import { getModalStore } from '@skeletonlabs/skeleton';
     import SportIcon from '$lib/components/sport-icon/SportIcon.svelte';
@@ -15,6 +15,7 @@
         SaveIcon,
         SkipForwardIcon,
         SlashIcon,
+        Trash2Icon,
         UploadCloudIcon,
     } from 'svelte-feather-icons';
     import { stepLines } from '$lib/planner/session-format';
@@ -41,7 +42,8 @@
     let expected: Partial<PlanViewSession> | null = null;
     $: session = expected ? { ...stored, notConfirmed: false, ...expected } : stored;
     $: draft = $sessionDrafts.find((d) => d.expected.id === stored.id);
-    $: failedEdit = draft?.state === 'FAILED' ? draft : null;
+    $: failedEdit = draft?.state === 'FAILED' && draft.payload ? draft : null;
+    $: failedDelete = draft?.state === 'FAILED' && !draft.payload ? draft : null;
     $: saving = expected != null || draft?.state === 'SAVING';
 
     $: body = session.body;
@@ -88,6 +90,7 @@
         if (saving) return;
         expected = change;
         message = null;
+        if (failedDelete) discardDraft(failedDelete.key);
         try {
             const result = await action();
             if ('error' in result) message = result.error;
@@ -109,6 +112,20 @@
     };
     const unlink = () =>
         runOptimistic({ status: 'PLANNED', activityId: null }, () => unlinkSession(actions!.userId, session.id));
+
+    function askDelete() {
+        modalStore!.trigger({
+            type: 'confirm',
+            title: m.session_delete(),
+            // The modal renders HTML, so the title the athlete typed stays out of it.
+            body: m.session_delete_body(),
+            buttonTextConfirm: m.session_delete(),
+            buttonTextCancel: m.common_cancel(),
+            response: (confirmed: boolean) => {
+                if (confirmed) void submitDelete(actions!.userId, actions!.week.id, stored);
+            },
+        });
+    }
 
     function saveTimeTrial() {
         const timeSec = Math.round((ttMinutes ?? 0) * 60 + (ttSeconds ?? 0));
@@ -255,6 +272,15 @@
                         disabled={busy}
                         on:click={() => mark('PLANNED')}><RotateCcwIcon size="12" /></button>
                 {/if}
+                {#if session.addedByAthlete && !session.activityId && session.status !== 'DONE'}
+                    <button
+                        type="button"
+                        class="gc-ghost gc-icon"
+                        title={m.session_delete()}
+                        aria-label={m.session_delete()}
+                        disabled={busy}
+                        on:click={askDelete}><Trash2Icon size="12" /></button>
+                {/if}
                 {#if session.activityId && actions.activities}
                     <button
                         type="button"
@@ -327,6 +353,7 @@
         {/if}
         {#if sending}
             <p class="gc-sending-note mt-1 text-xs text-sky-300" role="status">{m.session_sending_to_garmin()}</p>
+        {:else if failedDelete}<p class="mt-1 text-xs text-red-400" role="alert">{failedDelete.error}</p>
         {:else if message}<p class="mt-1 text-xs text-slate-300" role="status">{message}</p>{/if}
     {/if}
 </article>

@@ -37,6 +37,7 @@ function toSession(s: StoredWeek['sessions'][number], today: string): PlanViewSe
         staleAnchor: anchor?.stale === true,
         activityId: s.activityId,
         notConfirmed: !s.activityId && unconfirmedSessions([{ status: s.status, scheduledDate }], today).length > 0,
+        addedByAthlete: s.origin === 'ATHLETE' && !s.supersedesId,
         body: s.body as unknown as PlanViewSession['body'],
     };
 }

@@ -1,4 +1,4 @@
-// Browser calls for athlete-owned session changes: add, edit, mark, link, time-trial result.
+// Browser calls for athlete-owned session changes: add, edit, delete, mark, link, time-trial result.
 import { m } from '$lib/paraglide/messages.js';
 
 type Outcome = { ok: true } | { error: string };
@@ -21,6 +21,9 @@ export const addSession = (userId: string, session: Record<string, unknown>) =>
 
 export const editSession = (userId: string, sessionId: string, session: Record<string, unknown>) =>
     send(`/api/user/${userId}/plan/sessions/${sessionId}`, 'PATCH', session, m.client_edit_failed());
+
+export const deleteSession = (userId: string, sessionId: string) =>
+    send(`/api/user/${userId}/plan/sessions/${sessionId}`, 'DELETE', {}, m.client_delete_session_failed());
 
 export const markSession = (userId: string, sessionId: string, status: 'DONE' | 'SKIPPED' | 'PLANNED') =>
     send(`/api/user/${userId}/plan/sessions/${sessionId}/status`, 'POST', { status }, m.client_save_failed());
