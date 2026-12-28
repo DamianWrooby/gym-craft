@@ -31,8 +31,8 @@
     // A new run is one step, so its fields come back from that step.
     const newRunStep = session ? undefined : (body?.steps as RunStep[] | undefined)?.[0];
 
-    let kind: SessionKind = draft?.payload.kind ?? session?.kind ?? 'OTHER';
-    let date = draft?.payload.date ?? session?.scheduledDate ?? week.startDate;
+    let kind: SessionKind = draft?.payload?.kind ?? session?.kind ?? 'OTHER';
+    let date = draft?.payload?.date ?? session?.scheduledDate ?? week.startDate;
     let title = (body?.title as string) ?? '';
     let durationMin = (body?.durationMin as number) ?? (newRunStep?.durationSec ?? 45 * 60) / 60;
     let modality = (body?.modality as string) ?? 'ride';

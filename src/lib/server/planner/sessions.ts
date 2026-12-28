@@ -11,6 +11,7 @@ import type { Cost } from '$lib/planner/core/cost';
 import type { Prisma } from '@prisma/client';
 import type { GarminSource } from '$lib/server/garmin/workout-adapter';
 import { athleteSessionContext } from './cost-context';
+import { readConflict } from './stored';
 
 export type SessionWriteOutcome =
     | { kind: 'not-found' }
@@ -80,9 +81,12 @@ function rowData(userId: string, weekId: string, session: TypedSession, cost: Co
 }
 
 async function nextSequence(userId: string, date: string): Promise<number> {
-    return db.plannedSession.count({
+    // The highest one plus one, not the count: after a delete the count may point at a taken place.
+    const { _max } = await db.plannedSession.aggregate({
         where: { userId, scheduledDate: fromIsoDate(date), status: { not: 'SUPERSEDED' } },
+        _max: { sequence: true },
     });
+    return (_max.sequence ?? -1) + 1;
 }
 
 /** One control for every kind (story 33); costed before it happens (story 34). */
@@ -139,6 +143,41 @@ export async function editSession(
     });
     if (!createdId) return { kind: 'locked', reason: 'This session changed meanwhile' };
     return { kind: 'saved', sessionId: createdId };
+}
+
+/**
+ * Removes a session the athlete added. One the plan wrote can only be skipped, also after an edit:
+ * deleting it would hide a missed session from the plan.
+ */
+export async function deleteSession(userId: string, sessionId: string): Promise<SessionWriteOutcome> {
+    const existing = await db.plannedSession.findUnique({
+        where: { id: sessionId },
+        include: { planWeek: { select: { decision: true, conflict: true } } },
+    });
+    if (!existing || existing.userId !== userId) return { kind: 'not-found' };
+
+    // An open question finds the sessions it offers by day and place, so they must stay until it is answered.
+    const ask = existing.planWeek.decision === 'PENDING' ? readConflict(existing.planWeek.conflict)?.budget : null;
+    if (ask?.kind === 'ASK') {
+        const date = toIsoDate(existing.scheduledDate);
+        const offered = [ask.keySession, ...ask.removed].some(
+            (r) => r.scheduledDate === date && r.sequence === existing.sequence,
+        );
+        if (offered) return { kind: 'locked', reason: m.api_session_in_question() };
+    }
+
+    // The conditions sit in the delete itself, so a sync that links an activity meanwhile wins.
+    const deleted = await db.plannedSession.deleteMany({
+        where: {
+            id: existing.id,
+            origin: 'ATHLETE',
+            supersedesId: null,
+            activityId: null,
+            status: { in: ['PLANNED', 'SKIPPED'] },
+        },
+    });
+    if (deleted.count === 0) return { kind: 'locked', reason: m.api_session_not_deletable() };
+    return { kind: 'saved', sessionId: existing.id };
 }
 
 /** Done, skipped or reopened by hand; a manual done counts its planned load (story 65). */

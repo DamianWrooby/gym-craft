@@ -435,7 +435,8 @@ function placeRevision(week: JobWeek, target: RevisionScope, written: WrittenWee
     for (const s of week.sessions) {
         if (scope.has(s.id)) continue;
         const day = toIsoDate(s.scheduledDate);
-        occupied.set(day, (occupied.get(day) ?? 0) + 1);
+        // After the last kept place, not the count: a deleted session leaves a gap.
+        occupied.set(day, Math.max(occupied.get(day) ?? 0, s.sequence + 1));
     }
     // Each replacement points at a replaced session on its own day; extra rows on a day point at none.
     const unpaired = [...replaced];

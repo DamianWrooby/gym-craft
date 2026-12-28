@@ -1,11 +1,11 @@
-// Sessions the athlete added or edited that the server has not confirmed yet (#451). They live
+// Sessions the athlete added, edited or deleted that the server has not confirmed yet (#451). They live
 // outside the components, because a session moved to another day gets a new card, and a week change
 // removes the form: a failed save must still bring back what the athlete typed.
 import omit from 'lodash/omit';
 import { get, writable, type Readable } from 'svelte/store';
 import { m } from '$lib/paraglide/messages.js';
 import { otherModalityLabel } from '$lib/i18n/labels';
-import { addSession, editSession } from './session-client';
+import { addSession, deleteSession, editSession } from './session-client';
 import { refreshPlan } from './refresh-plan';
 import { BODY_VERSION, type OtherBody, type RunningBody, type SessionKind, type StrengthBody } from './core/session';
 import type { SchoolDefinition } from './schools/types';
@@ -17,9 +17,10 @@ export type SessionPayload = { kind: SessionKind; date: string; title: string } 
 export interface SessionDraft {
     key: string;
     weekId: string;
-    /** The session being edited; null for a new one. */
+    /** The session being edited or deleted; null for a new one. */
     sessionId: string | null;
-    payload: SessionPayload;
+    /** Null when the session is being deleted. */
+    payload: SessionPayload | null;
     /** The session as the plan shows it while the request runs. */
     expected: PlanViewSession;
     state: 'SAVING' | 'FAILED';
@@ -45,8 +46,7 @@ export async function submitDraft(input: {
     retryOf?: string;
 }): Promise<void> {
     const { userId, session, payload } = input;
-    // One save at a time per session: a second submit would edit a row the first one replaces.
-    if (session && get(drafts).some((d) => d.sessionId === session.id && d.state === 'SAVING')) return;
+    if (session && isSaving(session.id)) return;
 
     const key = `draft-${nextKey++}`;
     const draft: SessionDraft = {
@@ -58,9 +58,26 @@ export async function submitDraft(input: {
         state: 'SAVING',
         error: null,
     };
-    drafts.update((all) => [...all.filter((d) => d.key !== input.retryOf), draft]);
+    if (input.retryOf) discardDraft(input.retryOf);
+    return save(draft, () => (session ? editSession(userId, session.id, payload) : addSession(userId, payload)));
+}
 
-    const result = session ? await editSession(userId, session.id, payload) : await addSession(userId, payload);
+/** Hides the session at once, then deletes it. A failure brings it back with the error. */
+export async function submitDelete(userId: string, weekId: string, session: PlanViewSession): Promise<void> {
+    if (isSaving(session.id)) return;
+    const key = `draft-${nextKey++}`;
+    const draft = { key, weekId, sessionId: session.id, payload: null, expected: session };
+    return save({ ...draft, state: 'SAVING', error: null }, () => deleteSession(userId, session.id));
+}
+
+/** One save at a time per session: a second submit would change a row the first one replaces. */
+const isSaving = (sessionId: string) => get(drafts).some((d) => d.sessionId === sessionId && d.state === 'SAVING');
+
+async function save(draft: SessionDraft, send: () => Promise<{ ok: true } | { error: string }>): Promise<void> {
+    const { key, sessionId } = draft;
+    // A new try replaces an earlier failure on the same session.
+    drafts.update((all) => [...all.filter((d) => sessionId == null || d.sessionId !== sessionId), draft]);
+    const result = await send();
     if ('error' in result) {
         drafts.update((all) => all.map((d) => (d.key === key ? { ...d, state: 'FAILED', error: result.error } : d)));
         return;
@@ -87,6 +104,7 @@ function expectedSession(
         loadMethod: 'DURATION' as const,
         staleAnchor: false,
         activityId: null,
+        addedByAthlete: true,
     };
     return {
         ...shown,
@@ -125,9 +143,13 @@ export function withDrafts<W extends Pick<PlanViewWeek, 'id' | 'sessions'>>(week
     const saving = all.filter((d) => d.weekId === week.id && d.state === 'SAVING');
     if (saving.length === 0) return week;
     let sessions = week.sessions;
-    for (const { sessionId, expected } of saving) {
+    for (const { sessionId, payload, expected } of saving) {
         if (sessionId == null) {
             sessions = [...sessions, expected];
+            continue;
+        }
+        if (payload == null) {
+            sessions = sessions.filter((s) => s.id !== sessionId);
             continue;
         }
         const current = sessions.find((s) => s.id === sessionId);

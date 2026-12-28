@@ -23,6 +23,7 @@ const ride = (id: string, title: string, scheduledDate: string): PlanViewSession
     staleAnchor: false,
     activityId: null,
     notConfirmed: false,
+    addedByAthlete: false,
     body: { bodyVersion: 1, title, modality: 'ride', durationMin: 45, effort: 'easy' },
 });
 

@@ -93,6 +93,7 @@ describe('toPlanView', () => {
             staleAnchor: false,
             activityId: null,
             notConfirmed: false,
+            addedByAthlete: false,
             body: { bodyVersion: 1 } as never,
         });
         const written = structuredClone(plan);
@@ -149,6 +150,7 @@ describe('budgetBarState', () => {
         staleAnchor: false,
         activityId: null,
         notConfirmed: false,
+        addedByAthlete: false,
         body: { bodyVersion: 1, title: 'Lift', template: 't', heavy: false, durationMin: 45, exercises: [] },
     });
 

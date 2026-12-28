@@ -17,6 +17,7 @@ const session = (plannedLoad: number, extra: Partial<PlanViewSession> = {}): Pla
     staleAnchor: false,
     activityId: null,
     notConfirmed: false,
+    addedByAthlete: false,
     body: { bodyVersion: 1, title: 'Run', keySession: null, reason: null, cutKey: null, steps: [] },
     ...extra,
 });
