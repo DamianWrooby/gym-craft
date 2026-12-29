@@ -3,6 +3,7 @@ import { error, type RequestEvent } from '@sveltejs/kit';
 interface AuthenticatedUser {
     id: string;
     name: string;
+    email: string;
     role: string;
 }
 

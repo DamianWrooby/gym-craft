@@ -2,6 +2,7 @@ import bcrypt from 'bcrypt';
 import crypto from 'crypto';
 import { to } from 'await-to-js';
 import { db } from '$lib/database';
+import { sameEmail } from '$lib/server/email-match';
 import { sendPasswordChangedEmail, sendPasswordResetEmail } from '$lib/server/mail';
 import { hashSessionToken } from '$lib/server/session-token';
 
@@ -79,9 +80,8 @@ export async function requestPasswordReset(email: string): Promise<void> {
 
 async function sendResetLinks(email: string): Promise<void> {
     const users = await db.user.findMany({
-        // Prisma turns an insensitive `equals` into ILIKE, where % and _ in the input are wildcards.
         where: {
-            email: { equals: email.replace(/[\\%_]/g, '\\$&'), mode: 'insensitive' },
+            email: sameEmail(email),
             emailVerified: true,
         },
         select: { id: true, email: true },

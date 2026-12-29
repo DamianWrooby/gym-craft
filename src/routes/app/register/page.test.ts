@@ -22,22 +22,9 @@ vi.mock('bcrypt', () => ({
 vi.mock('await-to-js', () => ({
     to: vi.fn(),
 }));
-vi.mock('$lib/server/mail', () => ({
-    sendVerificationToken: vi.fn(),
+vi.mock('$lib/server/email-verification', () => ({
+    sendVerification: vi.fn(),
 }));
-vi.mocked(sendVerificationToken).mockReturnValue(
-    new Promise((resolve) =>
-        resolve({
-            id: 'mocked-token',
-            userId: 'mocked-user-id',
-            tokenHash: 'mocked-token-hash',
-            expiresAt: new Date(Date.now() + 3600000),
-            usedAt: null,
-            isUsed: false,
-            createdAt: new Date(),
-        }),
-    ),
-);
 vi.mock('$lib/utils/environment', () => ({
     isProduction: vi.fn(),
 }));
@@ -52,7 +39,7 @@ const { db } = await import('$lib/database');
 import { actions } from './+page.server';
 import { isProduction } from '$lib/utils/environment';
 import { validateRegisterFormData, isString } from '$lib/utils/form-validation';
-import { sendVerificationToken } from '$lib/server/mail';
+import { sendVerification } from '$lib/server/email-verification';
 import { to } from 'await-to-js';
 import bcrypt from 'bcrypt';
 import crypto from 'crypto';
@@ -165,17 +152,14 @@ describe('register action', () => {
         expect(result).toMatchInlineSnapshot(snapshot);
     });
 
-    it('returns fail if email exists', async () => {
-        mockFindFirstUser.mockResolvedValue({ email: 'email@test.com' });
-        const event = mockRequestWithFormData({});
-        const result = await register(event as any);
-        const snapshot = `ActionFailure {
-  "data": {
-    "accountExists": true,
-  },
-  "status": 400,
-}`;
-        expect(result).toMatchInlineSnapshot(snapshot);
+    it('answers a known email like a new one, so it does not reveal the account', async () => {
+        mockFindFirstUser.mockResolvedValue({ email: 'john@example.com' });
+        await expect(register(mockRequestWithFormData({}) as any)).rejects.toMatchObject({
+            status: 303,
+            location: '/verification-mail-sent',
+        });
+        expect(mockCreateUser).toHaveBeenCalled();
+        expect(sendVerification).toHaveBeenCalledWith(testUser);
     });
 
     it('creates role if not exists', async () => {
@@ -229,7 +213,7 @@ describe('register action', () => {
                     data: expect.objectContaining({}),
                 }),
             );
-            expect(sendVerificationToken).toHaveBeenCalled();
+            expect(sendVerification).toHaveBeenCalled();
             expect(e).toMatchObject({
                 status: 303,
                 location: '/verification-mail-sent',
@@ -269,18 +253,6 @@ describe('register action', () => {
         expect(db.user.create).not.toHaveBeenCalled();
     });
 
-    it('does not create user if email exists', async () => {
-        vi.mocked(validateRegisterFormData).mockReturnValue(null);
-        vi.mocked(isString).mockReturnValue(true);
-
-        mockFindUniqueUser.mockResolvedValue(null);
-
-        const event = mockRequestWithFormData({});
-        await register(event as any);
-
-        expect(mockCreateUser).not.toHaveBeenCalled();
-    });
-
     it('creates role if not exists before user creation', async () => {
         vi.mocked(validateRegisterFormData).mockReturnValue(null);
         vi.mocked(isString).mockReturnValue(true);
@@ -299,7 +271,7 @@ describe('register action', () => {
         }
     });
 
-    it('throws error if sendVerificationToken fails', async () => {
+    it('throws error if sendVerification fails', async () => {
         vi.mocked(validateRegisterFormData).mockReturnValue(null);
         vi.mocked(isString).mockReturnValue(true);
         vi.mocked(isProduction).mockReturnValue(true);
