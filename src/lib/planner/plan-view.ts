@@ -4,7 +4,8 @@ import { getSchool, isSchoolId } from './schools/catalogue';
 import { displayPhase, displaySchool } from '$lib/i18n/school-text';
 import type { SchoolId, VolumeUnit } from './schools/types';
 import type { PlanRationale } from './core/explain';
-import { pullTarget, unconfirmedSessions } from './core/pull';
+import type { CheckIn } from './core/check-in';
+import { pullTarget, suggestOutlook, unconfirmedSessions, type OutlookSuggestion } from './core/pull';
 import type { OtherBody, PlannedLoadMethod, RunningBody, SessionKind, StrengthBody } from './core/session';
 import { evaluateWeek, type WeekEvaluation } from './core/budget';
 import type { ConflictRecord } from './core/conflict';
@@ -103,7 +104,7 @@ export interface PlanView {
     /** Null for plans created before the rationale was stored. */
     rationale: PlanRationale | null;
     /** The week a pull would write today, with past sessions still to confirm; null when none. */
-    pull: { weekIndex: number; unconfirmed: PlanViewSession[] } | null;
+    pull: { weekIndex: number; unconfirmed: PlanViewSession[]; suggestion: OutlookSuggestion | null } | null;
     /** Weeks the athlete kept over budget: the school-fit evidence (ADR 0013). */
     keptWeeks: number;
 }
@@ -127,7 +128,7 @@ export interface StoredPlan {
     }[];
 }
 
-export function toPlanView(plan: StoredPlan, goals: FixtureGoal[], today: string): PlanView {
+export function toPlanView(plan: StoredPlan, goals: FixtureGoal[], today: string, checkIns: CheckIn[] = []): PlanView {
     const weeks: PlanViewWeek[] = [];
     const phases: PlanViewPhase[] = plan.phases.map((p) => {
         const weekIndexes = p.weeks.map((w) => {
@@ -181,6 +182,7 @@ export function toPlanView(plan: StoredPlan, goals: FixtureGoal[], today: string
                       weeks.filter((w) => current && w.index >= current.index - 1).flatMap((w) => w.sessions),
                       today,
                   ),
+                  suggestion: suggestOutlook(checkIns, today),
               }
             : null,
     };

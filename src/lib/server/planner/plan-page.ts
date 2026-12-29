@@ -1,6 +1,6 @@
 // Reads the active plan for the plan page. A visit first settles every week job whose request
 // finished while no tab was open (ADR 0014), then maps the stored plan to its view.
-import { addDays, dateInTimezone, toIsoDate, todayInTimezone } from '$lib/utils/iso-week';
+import { addDays, dateInTimezone, fromIsoDate, toIsoDate, todayInTimezone } from '$lib/utils/iso-week';
 import { getAthleteProfile, getRunningGoals } from '$lib/prisma/prisma';
 import { db } from '$lib/database';
 import { toPlanView, type PlanView, type PlanViewActivity, type PlanViewSession } from '$lib/planner/plan-view';
@@ -84,10 +84,13 @@ async function weekActivities(
 
 /** The plan page's data for `userId`, after settling the plan's week jobs; no plan gives nulls. */
 export async function readPlanPage(userId: string, tier: SubscriptionTier): Promise<PlanPage> {
-    const [stored, profile, goals] = await Promise.all([
+    // Read before the athlete's timezone is known: a day more than a suggestion needs covers every one.
+    const checkInsFrom = fromIsoDate(addDays(todayInTimezone('UTC'), -8));
+    const [stored, profile, goals, checkIns] = await Promise.all([
         getActivePlan(userId),
         getAthleteProfile(userId),
         getRunningGoals(userId, { includeArchived: false }),
+        db.wellbeingCheckIn.findMany({ where: { userId, date: { gte: checkInsFrom } } }),
     ]);
     if (!stored) return { plan: null, activities: [], adapt: null };
 
@@ -154,6 +157,7 @@ export async function readPlanPage(userId: string, tier: SubscriptionTier): Prom
             distanceM: g.targetDistanceM,
         })),
         today,
+        checkIns.map((c) => ({ date: toIsoDate(c.date), feeling: c.feeling, reason: c.reason })),
     );
     const current = view.currentWeekIndex != null ? view.weeks[view.currentWeekIndex] : null;
     const [activities, adapt] = await Promise.all([

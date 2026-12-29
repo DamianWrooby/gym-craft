@@ -9,7 +9,11 @@ const mocks = vi.hoisted(() => ({
     finalizeWeek: vi.fn(),
     finalizeRevision: vi.fn(),
     buildAdaptView: vi.fn(),
-    db: { activity: { findMany: vi.fn() }, plannedSession: { findMany: vi.fn() } },
+    db: {
+        activity: { findMany: vi.fn() },
+        plannedSession: { findMany: vi.fn() },
+        wellbeingCheckIn: { findMany: vi.fn() },
+    },
 }));
 vi.mock('$lib/database', () => ({ db: mocks.db }));
 vi.mock('$lib/prisma/prisma', () => ({
@@ -91,6 +95,7 @@ beforeEach(() => {
     mocks.buildAdaptView.mockResolvedValue({ adapt: true });
     mocks.db.activity.findMany.mockResolvedValue([]);
     mocks.db.plannedSession.findMany.mockResolvedValue([]);
+    mocks.db.wellbeingCheckIn.findMany.mockResolvedValue([]);
 });
 
 afterEach(() => {
@@ -111,6 +116,24 @@ describe('readPlanPage', () => {
         expect(page.adapt).toEqual({ adapt: true });
         expect(mocks.finalizeWeek).not.toHaveBeenCalled();
         expect(mocks.getActivePlan).toHaveBeenCalledOnce();
+    });
+
+    it('suggests an outlook for the next week from the check-ins', async () => {
+        const plan = storedPlan();
+        const next = storedWeek({
+            id: 'week-2',
+            startDate: day('2026-10-19'),
+            endDate: day('2026-10-25'),
+            generation: 'PENDING',
+            aiRequest: null,
+        });
+        plan.phases[0].weeks.push(next);
+        mocks.getActivePlan.mockResolvedValue(plan);
+        expect((await readPlanPage(userId, 'FREE')).plan!.pull).toMatchObject({ weekIndex: 1, suggestion: null });
+
+        mocks.db.wellbeingCheckIn.findMany.mockResolvedValue([{ date: now, feeling: 'POOR', reason: 'ILL' }]);
+        const { pull } = (await readPlanPage(userId, 'FREE')).plan!;
+        expect(pull!.suggestion).toEqual({ outlook: 'ILL', poorDays: 1 });
     });
 
     it('settles a week whose request finished with no tab open, then re-reads the plan', async () => {

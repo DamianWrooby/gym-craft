@@ -21,7 +21,10 @@
 
     $: pull = plan.pull!;
     $: week = plan.weeks[pull.weekIndex];
-    let outlook: WeekOutlook = 'NORMAL';
+    /** The athlete's own answer; until then the check-ins may suggest one. */
+    let chosen: WeekOutlook | null = null;
+    $: suggestion = pull.suggestion;
+    $: outlook = chosen ?? suggestion?.outlook ?? 'NORMAL';
     let marks: Record<string, 'DONE' | 'SKIPPED'> = {};
     let busy = false;
     /** The server took the request, so it can't be sent again. */
@@ -96,11 +99,18 @@
                     class={outlook === option ? 'gc-button' : 'gc-ghost'}
                     aria-pressed={outlook === option}
                     disabled={busy || started}
-                    on:click={() => (outlook = option)}>
+                    on:click={() => (chosen = option)}>
                     {OUTLOOK_NAMES[option]()}
                 </button>
             {/each}
         </div>
+        {#if suggestion && outlook === suggestion.outlook}
+            <p class="text-sm text-slate-400">
+                {suggestion.outlook === 'ILL'
+                    ? m.pull_suggest_ill()
+                    : m.pull_suggest_busy({ days: suggestion.poorDays })}
+            </p>
+        {/if}
     </fieldset>
 
     <button type="button" class="gc-button" disabled={busy || started || !allMarked} on:click={submit}>

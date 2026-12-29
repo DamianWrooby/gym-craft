@@ -470,6 +470,8 @@
     "pull_next": "Następny jest tydzień {n}",
     "pull_mark_first": "Najpierw oznacz te sesje. Nie są potwierdzone.",
     "pull_outlook_question": "Jak wygląda tydzień {n}?",
+    "pull_suggest_ill": "Sugestia na podstawie choroby zgłoszonej w ostatnich 7 dniach. Możesz to zmienić.",
+    "pull_suggest_busy": "Sugestia lżejszego tygodnia. Słabe dni w ostatnich 7 dniach: {days}. Możesz to zmienić.",
     "pull_writing": "Rozpisywanie tygodnia…",
     "pull_wait": "To potrwa do minuty. Możesz zamknąć tę kartę.",
     "pull_offline": "Poprosiliśmy o tydzień {n}, ale połączenie zostało przerwane. Odśwież stronę, gdy znów będziesz online.",

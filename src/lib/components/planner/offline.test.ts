@@ -31,7 +31,7 @@ const panel = (changes: object = {}) =>
     } as never);
 const pullPrompt = () =>
     render(PullPrompt, {
-        plan: { weeks: [{ id: 'w' }], pull: { weekIndex: 0, unconfirmed: [] } },
+        plan: { weeks: [{ id: 'w' }], pull: { weekIndex: 0, unconfirmed: [], suggestion: null } },
         userId: 'user-1',
         proxySession: 'proxy',
     } as never);
