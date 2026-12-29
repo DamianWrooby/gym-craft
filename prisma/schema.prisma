@@ -332,7 +332,7 @@ model VerificationToken {
 }
 
 // One forgotten-password link. Kept apart from VerificationToken so that an email verification
-// link can never set a password. Rows are deleted once used or expired.
+// link can never set a password. Used rows are deleted; expired rows stay a day for the daily cap.
 model PasswordResetToken {
     id        String   @id @default(uuid())
     userId    String
@@ -344,6 +344,17 @@ model PasswordResetToken {
     User User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
     @@index([userId])
+}
+
+// One submit of the forgotten-password form, kept for an hour to limit requests per IP address.
+model PasswordResetAttempt {
+    id        String   @id @default(uuid())
+    // SHA-256 of the client address (of the /64 for IPv6).
+    ipHash    String
+    createdAt DateTime @default(now())
+
+    @@index([ipHash, createdAt])
+    @@index([createdAt])
 }
 
 model GarminData {
