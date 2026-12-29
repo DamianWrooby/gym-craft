@@ -15,3 +15,7 @@ yarn.lock
 # Paraglide compiled output
 /src/lib/paraglide
 /project.inlang/cache
+# Written by the inlang SDK on every compile
+/project.inlang/.lix
+/project.inlang/.meta.json
+/project.inlang/README.md
