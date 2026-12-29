@@ -9,6 +9,8 @@ const publicPaths = new Set([
     '/app',
     '/app/register',
     '/app/login',
+    '/app/forgot-password',
+    '/app/reset-password',
     '/verification-mail-sent',
     '/privacy-policy',
     '/terms-of-use',
@@ -21,7 +23,7 @@ const publicPaths = new Set([
 const LOGIN_PAGE_PATH = '/app/login';
 const DATA_SUFFIX = '/__data.json';
 
-const publicPathPrefixes = ['/app/verify/'];
+const publicPathPrefixes = ['/app/verify/', '/app/reset-password/'];
 
 function isPathAllowed(path: string) {
     if (publicPaths.has(path)) return true;

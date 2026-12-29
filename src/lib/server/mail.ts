@@ -4,6 +4,7 @@ import mg from 'nodemailer-mailgun-transport';
 import { SECRET_MAILGUN_API_KEY, SECRET_MAILGUN_DOMAIN } from '$env/static/private';
 import { appConfig } from '@/constants/app.constants';
 import { generateEmailTemplate } from '$lib/utils/email-verification';
+import { generatePasswordResetEmail } from '$lib/utils/password-reset-email';
 import { PUBLIC_APP_ENV } from '$env/static/public';
 import { error } from '@sveltejs/kit';
 import { db } from '$lib/database';
@@ -53,19 +54,24 @@ export async function sendVerificationToken(userId: string, email: string) {
 }
 
 const sendVerificationEmail = async (email: string, userId: string, token: string) => {
-    const baseUrl = PUBLIC_APP_ENV === 'development' ? appConfig.baseAppUrlDEV : appConfig.baseAppUrlPROD;
-    const html = generateEmailTemplate(baseUrl, userId, token);
+    const html = generateEmailTemplate(appBaseUrl(), userId, token);
 
-    await sendMail(email, html);
+    await sendMail(email, m.email_verify_subject(), html);
 };
 
-const sendMail = (to: string, content: string) =>
+export async function sendPasswordResetEmail(email: string, token: string): Promise<void> {
+    await sendMail(email, m.email_reset_subject(), generatePasswordResetEmail(appBaseUrl(), token));
+}
+
+const appBaseUrl = () => (PUBLIC_APP_ENV === 'development' ? appConfig.baseAppUrlDEV : appConfig.baseAppUrlPROD);
+
+const sendMail = (to: string, subject: string, content: string) =>
     new Promise<void>((resolve, reject) => {
         transporter.sendMail(
             {
                 from: 'GymCraft <no-reply@gymcraft.damianwroblewski.com>',
                 to,
-                subject: m.email_verify_subject(),
+                subject,
                 html: content,
             },
             (err) => {

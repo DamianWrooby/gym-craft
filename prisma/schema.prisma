@@ -9,33 +9,34 @@ datasource db {
 }
 
 model User {
-    id                   String              @id @default(uuid())
-    username             String              @unique
-    email                String              @default("") @db.VarChar(50)
-    emailVerified        Boolean             @default(false)
-    marketingAgreement   Boolean             @default(false)
+    id                   String               @id @default(uuid())
+    username             String               @unique
+    email                String               @default("") @db.VarChar(50)
+    emailVerified        Boolean              @default(false)
+    marketingAgreement   Boolean              @default(false)
     passwordHash         String
-    userAuthToken        String              @unique
-    createdAt            DateTime            @default(now())
-    updatedAt            DateTime            @updatedAt
+    userAuthToken        String               @unique
+    createdAt            DateTime             @default(now())
+    updatedAt            DateTime             @updatedAt
     roleId               Int
-    role                 Roles               @relation(fields: [roleId], references: [id])
-    generatedPlansNumber Int                 @default(0)
-    subscriptionTier     SubscriptionTier    @default(FREE)
-    stripeCustomerId     String?             @unique
+    role                 Roles                @relation(fields: [roleId], references: [id])
+    generatedPlansNumber Int                  @default(0)
+    subscriptionTier     SubscriptionTier     @default(FREE)
+    stripeCustomerId     String?              @unique
     stripeSubscriptionId String?
     subscriptionStatus   String?
     currentPeriodEnd     DateTime?
     // Account-wide AI model setting; null = tier default. Resolved per request (ADR 0016).
     aiModelPreference    String?
     // Language the athlete reads GymCraft in (ADR 0028). Seeded from Accept-Language at signup.
-    locale               String              @default("en") @db.VarChar(8)
+    locale               String               @default("en") @db.VarChar(8)
     plans                Plan[]
     planWeeks            PlanWeek[]
     raceResults          RaceResult[]
     plannedSessions      PlannedSession[]
     aiRequests           AiRequest[]
     verificationTokens   VerificationToken[]
+    passwordResetTokens  PasswordResetToken[]
     garminData           GarminData?
     athleteProfile       AthleteProfile?
     runningGoals         RunningGoal[]
@@ -328,6 +329,21 @@ model VerificationToken {
 
     @@index([userId])
     @@index([tokenHash])
+}
+
+// One forgotten-password link. Kept apart from VerificationToken so that an email verification
+// link can never set a password. Rows are deleted once used or expired.
+model PasswordResetToken {
+    id        String   @id @default(uuid())
+    userId    String
+    // SHA-256 of the raw token; the raw value exists only in the email.
+    tokenHash String   @unique
+    expiresAt DateTime
+    createdAt DateTime @default(now())
+
+    User User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+    @@index([userId])
 }
 
 model GarminData {
