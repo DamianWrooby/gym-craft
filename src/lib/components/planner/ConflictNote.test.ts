@@ -26,12 +26,15 @@ const facts = (overrides: Partial<ConflictFacts> = {}): ConflictFacts => ({
     ...overrides,
 });
 
-function renderNote(conflict: ConflictRecord, decision: 'PENDING' | 'DROPPED' | null = null, keptWeeks = 0) {
+type Decision = 'PENDING' | 'DROPPED' | 'DOWNGRADED' | 'KEPT' | null;
+
+function renderNote(conflict: ConflictRecord, decision: Decision = null, keptWeeks = 0, stillOverWeeks = 0) {
     return render(ConflictNote, {
         week: { id: 'week-1', conflict, decision },
         schoolName: 'Polarized 80/20',
         userId: 'user-1',
         keptWeeks,
+        stillOverWeeks,
     });
 }
 
@@ -74,6 +77,44 @@ describe('ConflictNote', () => {
         expect(screen.getByRole('note')).toHaveTextContent('Weeks you kept over budget so far: 3.');
         await fireEvent.click(screen.getByRole('button', { name: 'Change school' }));
         expect(recut).toHaveBeenCalled();
+    });
+
+    describe('after the answer (#425)', () => {
+        const answered = (stillOver: number, ownSessions = false): ConflictRecord => {
+            const { budget } = ask();
+            return { placement: null, budget: { ...budget, stillOver, ownSessions } as ConflictRecord['budget'] };
+        };
+
+        it('shows what a drop left over, with the facts, and warns about the school', () => {
+            renderNote(answered(12), 'DROPPED', 2, 1);
+            expect(screen.getByText(/You dropped Hard/)).toHaveTextContent('That still left it 12 TRIMP over.');
+            expect(
+                screen.getByText('Planned 312 TRIMP against a budget of 300 TRIMP: 12 TRIMP over.'),
+            ).toBeInTheDocument();
+            expect(screen.getByText('Protected: Hard, Long run.')).toBeInTheDocument();
+            const note = screen.getByRole('note');
+            expect(note).toHaveTextContent('Weeks you kept over budget so far: 2.');
+            expect(note).toHaveTextContent('Weeks still over budget after a drop or downgrade: 1.');
+        });
+
+        it('says nothing more when the answer fits the week', () => {
+            renderNote(answered(0), 'DOWNGRADED');
+            expect(screen.getByText(/You downgraded Hard/)).not.toHaveTextContent('still left');
+            expect(screen.queryByRole('note')).toBeNull();
+        });
+
+        it("does not blame the school for the athlete's own sessions", () => {
+            renderNote(answered(12, true), 'DROPPED');
+            expect(screen.getByText(/still left it 12 TRIMP over/)).toBeInTheDocument();
+            expect(screen.queryByRole('note')).toBeNull();
+        });
+
+        it('warns too when a week answered for its training days stays over budget', () => {
+            const asked = { title: 'Long run', plannedLoad: 90, keySession: 'long', options: ['DROP' as const] };
+            const placement = { removed: [], violations: ['x'], cutOrder: [], protected: ['Hard'], asked };
+            renderNote({ placement, budget: { kind: 'TRIM', facts: facts({ stillOver: 9 }) } }, 'DROPPED');
+            expect(screen.getByRole('note')).toHaveTextContent('even after your answer');
+        });
     });
 
     describe('a placement ask (story 60)', () => {

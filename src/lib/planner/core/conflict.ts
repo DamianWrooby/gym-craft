@@ -216,6 +216,36 @@ export interface ConflictRecord {
     } | null;
     budget:
         | { kind: 'TRIM'; facts: ConflictFacts }
-        | { kind: 'ASK'; facts: ConflictFacts; schoolFit: boolean; removed: SessionRef[]; keySession: SessionRef }
+        | {
+              kind: 'ASK';
+              facts: ConflictFacts;
+              schoolFit: boolean;
+              removed: SessionRef[];
+              keySession: SessionRef;
+              /** The ask was over sessions the athlete added, so it says nothing about the school. */
+              ownSessions?: boolean;
+              /** Overspend left by a drop or downgrade. Accepted: there is one ask per week (#425). */
+              stillOver?: number;
+          }
         | null;
+}
+
+/** The week's overspend after a drop or downgrade; 0 for a keep, an open ask, or a week that fits. */
+function overAfterAnswer(week: AnsweredWeek): number {
+    if (week.decision !== 'DROPPED' && week.decision !== 'DOWNGRADED') return 0;
+    const { budget, placement } = week.conflict ?? {};
+    if (budget?.kind === 'ASK') return budget.stillOver ?? 0;
+    // Beside a placement ask the budget only trims easy volume; the session it dropped was never counted.
+    return budget && placement?.asked ? budget.facts.stillOver : 0;
+}
+
+interface AnsweredWeek {
+    conflict: ConflictRecord | null;
+    decision: 'PENDING' | 'DROPPED' | 'DOWNGRADED' | 'KEPT' | null;
+}
+
+/** True when the school's own week stayed over budget after the athlete's answer: school-fit evidence. */
+export function schoolStillOver(week: AnsweredWeek): boolean {
+    const budget = week.conflict?.budget;
+    return overAfterAnswer(week) > 0 && !(budget?.kind === 'ASK' && budget.ownSessions);
 }

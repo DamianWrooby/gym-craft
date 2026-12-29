@@ -67,7 +67,12 @@ function week(overrides: Record<string, unknown> = {}) {
                 schoolFit: false,
                 removed: [{ scheduledDate: '2026-10-16', sequence: 0 }],
                 keySession: { scheduledDate: '2026-10-14', sequence: 0 },
-                facts: { offered: { title: 'Hard', plannedLoad: 118, options: ['DROP', 'DOWNGRADE', 'KEEP'] } },
+                facts: {
+                    plannedTotal: 330,
+                    budget: 200,
+                    removed: [{ title: 'Foundation', plannedLoad: 40, cutKey: 'foundation' }],
+                    offered: { title: 'Hard', plannedLoad: 118, options: ['DROP', 'DOWNGRADE', 'KEEP'] },
+                },
             },
         },
         phase: { school: 'POLARIZED' },
@@ -131,7 +136,7 @@ describe('POST /api/user/[id]/plan/weeks/[weekId]/decision', () => {
 
     it('drops the key session together with the easy volume trimmed with it', async () => {
         await post({ choice: 'DROP' });
-        expect(tx.planWeek.updateMany.mock.calls[0][0].data).toEqual({ decision: 'DROPPED' });
+        expect(tx.planWeek.updateMany.mock.calls[0][0].data.decision).toBe('DROPPED');
         expect(tx.plannedSession.deleteMany).toHaveBeenCalledWith({
             where: { id: { in: ['easy-1', 'hard-1'] }, status: 'PLANNED' },
         });
@@ -139,7 +144,7 @@ describe('POST /api/user/[id]/plan/weeks/[weekId]/decision', () => {
 
     it('downgrades the key session one label down, recosted, and trims the easy volume', async () => {
         await post({ choice: 'DOWNGRADE' });
-        expect(tx.planWeek.updateMany.mock.calls[0][0].data).toEqual({ decision: 'DOWNGRADED' });
+        expect(tx.planWeek.updateMany.mock.calls[0][0].data.decision).toBe('DOWNGRADED');
         expect(tx.plannedSession.deleteMany).toHaveBeenCalledWith({
             where: { id: { in: ['easy-1'] }, status: 'PLANNED' },
         });
@@ -148,6 +153,28 @@ describe('POST /api/user/[id]/plan/weeks/[weekId]/decision', () => {
         // 15 min z1 ×2 + 4 × (4 min z2 ×3 + 2 min z1 ×2) = 30 + 64
         expect(data.plannedLoad).toBe(94);
         expect(data.body.steps[1].steps[0]).toMatchObject({ label: 'z2', target: { type: 'HR' } });
+    });
+
+    describe('the overspend an answer leaves (#425)', () => {
+        const left = () => tx.planWeek.updateMany.mock.calls[0][0].data.conflict.budget;
+
+        it('stores what a downgrade leaves, beside the facts of the ask', async () => {
+            await post({ choice: 'DOWNGRADE' });
+            // 330 − 40 easy − (118 − 94) downgraded − 200 budget
+            expect(left()).toMatchObject({ kind: 'ASK', stillOver: 66, facts: { plannedTotal: 330 } });
+        });
+
+        it('stores 0 when a drop fits the week', async () => {
+            await post({ choice: 'DROP' });
+            expect(left().stillOver).toBe(0);
+        });
+
+        it('counts a session the athlete moved away as still in the week', async () => {
+            const moved = { ...hard, scheduledDate: d('2026-10-15') };
+            db.planWeek.findUnique.mockResolvedValueOnce(week({ sessions: [moved, foundation] }));
+            await post({ choice: 'DROP' });
+            expect(left().stillOver).toBe(90);
+        });
     });
 
     it('changes nothing when a concurrent answer won the race', async () => {
