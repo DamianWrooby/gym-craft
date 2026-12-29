@@ -76,6 +76,11 @@
             </div>
 
             <p class="pt-5 text-center">
+                <a class="text-primary-500 hover:text-primary-700" href="/app/forgot-password"
+                    >{m.login_forgot_password()}</a>
+            </p>
+
+            <p class="pt-2 text-center">
                 {m.login_no_account()}
                 <a class="text-primary-500 hover:text-primary-700" href="/app/register">{m.nav_register()}</a>
             </p>
