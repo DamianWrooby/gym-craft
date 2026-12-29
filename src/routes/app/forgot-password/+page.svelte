@@ -36,6 +36,8 @@
                     <input class="input" id="email" name="email" type="email" autocomplete="email" required />
                     {#if form && 'emailInvalid' in form}
                         <p class="text-error-500" role="alert">{m.register_email_invalid()}</p>
+                    {:else if form && 'tooManyRequests' in form}
+                        <p class="text-error-500" role="alert">{m.forgot_password_too_many()}</p>
                     {/if}
                 </div>
                 <div class="text-center">

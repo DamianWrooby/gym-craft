@@ -8,3 +8,9 @@ export function generatePasswordResetEmail(baseUrl: string, token: string): stri
 <p><a href="${baseUrl}/reset-password/${token}">${m.email_reset_link()}</a></p>
 <p>${m.email_reset_ignore()}</p>`;
 }
+
+export function generatePasswordChangedEmail(baseUrl: string): string {
+    return `<p>${m.email_password_changed_intro()}</p>
+<p>${m.email_password_changed_warning()}</p>
+<p><a href="${baseUrl}/forgot-password">${m.email_password_changed_link()}</a></p>`;
+}
