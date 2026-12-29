@@ -4,7 +4,7 @@ import { db } from '$lib/database';
 import { getAthleteProfile } from '$lib/prisma/prisma';
 import { toIsoDate } from '$lib/utils/iso-week';
 import { getSchool, isSchoolId } from '$lib/planner/schools/catalogue';
-import { downgradeSteps, type DecisionOption, type SessionRef } from '$lib/planner/core/conflict';
+import { downgradeSteps, type ConflictRecord, type DecisionOption, type SessionRef } from '$lib/planner/core/conflict';
 import { costSession } from '$lib/planner/core/cost';
 import { attachTargets, labelPaces } from '$lib/planner/core/targets';
 import { isValidZones } from '$lib/planner/core/zones';
@@ -81,11 +81,17 @@ export async function answerDecision(userId: string, weekId: string, choice: Dec
     }
 
     const decision = RECORDED[choice];
+    // What the answer takes off the total the athlete was shown. A session moved meanwhile stays in the week.
+    const easyLoad = ask.facts.removed.reduce((t, r, i) => (find(ask.removed[i]) ? t + r.plannedLoad : t), 0);
+    const keyLoad = key ? ask.facts.offered.plannedLoad - (downgraded?.plannedLoad ?? 0) : 0;
+    const left = ask.facts.plannedTotal - easyLoad - (choice === 'KEEP' ? 0 : keyLoad);
+    const stillOver = Math.max(0, Math.round((left - ask.facts.budget) * 10) / 10);
+    const answered: ConflictRecord = { placement: conflict?.placement ?? null, budget: { ...ask, stillOver } };
     try {
         await db.$transaction(async (tx) => {
             const claimed = await tx.planWeek.updateMany({
                 where: { id: week.id, decision: 'PENDING' },
-                data: { decision },
+                data: choice === 'KEEP' ? { decision } : { decision, conflict: toJson(answered) },
             });
             if (claimed.count === 0) throw new AlreadyAnsweredError();
             if (choice === 'KEEP') return;

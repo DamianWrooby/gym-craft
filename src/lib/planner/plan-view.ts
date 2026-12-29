@@ -8,7 +8,7 @@ import type { CheckIn } from './core/check-in';
 import { pullTarget, suggestOutlook, unconfirmedSessions, type OutlookSuggestion } from './core/pull';
 import type { OtherBody, PlannedLoadMethod, RunningBody, SessionKind, StrengthBody } from './core/session';
 import { evaluateWeek, type WeekEvaluation } from './core/budget';
-import type { ConflictRecord } from './core/conflict';
+import { schoolStillOver, type ConflictRecord } from './core/conflict';
 
 export interface PlanViewSession {
     id: string;
@@ -107,6 +107,8 @@ export interface PlanView {
     pull: { weekIndex: number; unconfirmed: PlanViewSession[]; suggestion: OutlookSuggestion | null } | null;
     /** Weeks the athlete kept over budget: the school-fit evidence (ADR 0013). */
     keptWeeks: number;
+    /** Weeks still over budget after a drop or downgrade: the same evidence, counted apart (#425). */
+    stillOverWeeks: number;
 }
 
 export interface StoredPlan {
@@ -174,6 +176,7 @@ export function toPlanView(plan: StoredPlan, goals: FixtureGoal[], today: string
         currentWeekIndex: current && today >= plan.startDate && today <= plan.endDate ? current.index : null,
         rationale: plan.rationale,
         keptWeeks: weeks.filter((w) => w.decision === 'KEPT').length,
+        stillOverWeeks: weeks.filter(schoolStillOver).length,
         pull: pullWeek
             ? {
                   weekIndex: pullWeek.index,

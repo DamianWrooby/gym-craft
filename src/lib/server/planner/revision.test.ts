@@ -73,29 +73,20 @@ describe('reevaluateCurrentWeek over athlete sessions', () => {
         expect(data.revisionReason).toMatchObject({ outcome: 'ask', overspend: 40 });
         expect(data.conflict.budget).toMatchObject({
             kind: 'ASK',
+            ownSessions: true,
             removed: [],
             keySession: { scheduledDate: '2026-10-22', sequence: 0 },
             facts: { offered: { title: 'My intervals', options: ['DROP', 'DOWNGRADE', 'KEEP'] }, overspend: 40 },
         });
     });
 
-    it('does not ask again once the athlete answered this week', async () => {
-        db.plan.findFirst.mockResolvedValue(planWith(weekWith({ decision: 'KEPT' })));
+    it.each(['KEPT', 'DROPPED', 'DOWNGRADED', 'PENDING'])('does not ask twice in a week: %s', async (decision) => {
+        db.plan.findFirst.mockResolvedValue(planWith(weekWith({ decision })));
 
         expect(await reevaluateCurrentWeek('user-1', 'UNSCHEDULED')).toEqual({ kind: 'ask' });
 
         const { data } = db.planWeek.update.mock.calls[0][0];
         expect(data.decision).toBeUndefined();
         expect(data.conflict).toBeUndefined();
-    });
-
-    it('asks again after an earlier ask was answered with a drop', async () => {
-        db.plan.findFirst.mockResolvedValue(planWith(weekWith({ decision: 'DROPPED' })));
-
-        await reevaluateCurrentWeek('user-1', 'UNSCHEDULED');
-
-        const { data } = db.planWeek.update.mock.calls[0][0];
-        expect(data.decision).toBe('PENDING');
-        expect(data.conflict.budget.kind).toBe('ASK');
     });
 });

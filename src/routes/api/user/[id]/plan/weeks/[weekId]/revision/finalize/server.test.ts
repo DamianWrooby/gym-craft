@@ -205,6 +205,24 @@ describe('POST /api/user/[id]/plan/weeks/[weekId]/revision/finalize', () => {
         expect(tx.plannedSession.createMany.mock.calls[0][0].data).toHaveLength(2);
     });
 
+    it.each(['DROPPED', 'DOWNGRADED', 'KEPT'])(
+        'after an answer (%s) trims easy volume and asks no more',
+        async (decision) => {
+            db.planWeek.findUnique.mockResolvedValue(
+                week(
+                    { output: output.replace('"cutKey":"easy"', '"cutKey":"foundation"') },
+                    { recoveryBudget: 100, decision },
+                ),
+            );
+            await post();
+            const { data } = tx.planWeek.updateMany.mock.calls[0][0];
+            expect(data).not.toHaveProperty('decision');
+            expect(data).not.toHaveProperty('conflict');
+            const rows = tx.plannedSession.createMany.mock.calls[0][0].data;
+            expect(rows.map((r: { body: { title: string } }) => r.body.title)).toEqual(['Long run']);
+        },
+    );
+
     it('counts the revision once, at DONE', async () => {
         await post();
         expect(tx.aiUsage.upsert).toHaveBeenCalledTimes(1);

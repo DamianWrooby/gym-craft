@@ -4,7 +4,7 @@
     // protected (ADR 0013). A silent trim is one line that expands.
     import { createEventDispatcher } from 'svelte';
     import { submitAnswer, weekAnswers } from '$lib/planner/week-decisions';
-    import type { DecisionOption } from '$lib/planner/core/conflict';
+    import { schoolStillOver, type DecisionOption } from '$lib/planner/core/conflict';
     import type { PlanViewWeek } from '$lib/planner/plan-view';
 
     export let week: Pick<PlanViewWeek, 'id' | 'conflict' | 'decision'>;
@@ -12,6 +12,8 @@
     export let userId: string;
     /** Weeks of this plan the athlete kept over budget: the school-fit evidence (ADR 0013). */
     export let keptWeeks = 0;
+    /** Weeks still over budget after a drop or downgrade: the same evidence, counted apart. */
+    export let stillOverWeeks = 0;
 
     const dispatch = createEventDispatcher<{ recut: void }>();
 
@@ -30,6 +32,9 @@
     $: placement = week.conflict?.placement ?? null;
     $: asked = placement?.asked ?? null;
     $: budget = week.conflict?.budget ?? null;
+    /** What a drop or downgrade left over budget; unknown until the server has costed it. */
+    $: stillOver = budget?.kind === 'ASK' && week.decision !== 'PENDING' ? (budget.stillOver ?? 0) : 0;
+    $: schoolFit = budget?.kind === 'ASK' && budget.schoolFit;
     $: answered = $weekAnswers[week.id];
     $: saving = answered?.state === 'SAVING';
     $: error = answered?.state === 'FAILED' ? answered.error : null;
@@ -175,17 +180,33 @@
         {:else if week.decision}
             <p class="text-sm text-slate-300">
                 {ANSWERED[week.decision]?.({ title: offered.title, over: trimp(f.overspend), budget: trimp(f.budget) })}
+                {#if stillOver > 0}{m.conflict_left_over({ over: trimp(stillOver) })}{/if}
             </p>
-        {/if}
-        {#if budget.schoolFit}
-            <p class="text-sm text-amber-300" role="note">
-                {m.conflict_school_fit({ school: schoolName })}
-                {#if keptWeeks > 0}
-                    {m.conflict_kept_weeks({ weeks: keptWeeks })}
-                {/if}
-                <button type="button" class="underline" on:click={() => dispatch('recut')}
-                    >{m.recut_change_school()}</button>
-            </p>
+            {#if stillOver > 0}
+                <ul class="ml-4 list-disc text-xs text-slate-400">
+                    <li>
+                        {m.conflict_planned_vs_budget({
+                            planned: trimp(f.budget + stillOver),
+                            budget: trimp(f.budget),
+                            over: trimp(stillOver),
+                        })}
+                    </li>
+                    <li>{m.conflict_protected({ sessions: f.protected.join(', ') || m.conflict_no_other_key() })}</li>
+                </ul>
+            {/if}
         {/if}
     {/if}
+{/if}
+
+{#if schoolFit || schoolStillOver(week)}
+    <p class="text-sm text-amber-300" role="note">
+        {schoolFit ? m.conflict_school_fit({ school: schoolName }) : m.conflict_school_fit_left({ school: schoolName })}
+        {#if keptWeeks > 0}
+            {m.conflict_kept_weeks({ weeks: keptWeeks })}
+        {/if}
+        {#if stillOverWeeks > 0}
+            {m.conflict_still_over_weeks({ weeks: stillOverWeeks })}
+        {/if}
+        <button type="button" class="underline" on:click={() => dispatch('recut')}>{m.recut_change_school()}</button>
+    </p>
 {/if}

@@ -123,7 +123,13 @@
     </div>
 
     {#if week.generation === 'GENERATED'}
-        <ConflictNote week={shownWeek} schoolName={plan.school.name} {userId} keptWeeks={plan.keptWeeks} on:recut />
+        <ConflictNote
+            week={shownWeek}
+            schoolName={plan.school.name}
+            {userId}
+            keptWeeks={plan.keptWeeks}
+            stillOverWeeks={plan.stillOverWeeks}
+            on:recut />
         {#if adapt?.revision}
             {#key adapt.revision.request?.id}
                 <RevisionPanel

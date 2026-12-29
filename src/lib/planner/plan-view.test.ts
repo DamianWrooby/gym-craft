@@ -138,6 +138,25 @@ describe('formatVolume', () => {
     });
 });
 
+describe('school-fit evidence', () => {
+    it('counts weeks kept over budget apart from weeks still over after an answer', () => {
+        const asked = (decision: 'KEPT' | 'DROPPED' | 'DOWNGRADED', stillOver: number, ownSessions = false) => ({
+            ...week('2026-10-19', '2026-10-25', 'GENERATED'),
+            decision,
+            conflict: { placement: null, budget: { kind: 'ASK', stillOver, ownSessions } } as never,
+        });
+        const weeks = [
+            asked('KEPT', 0),
+            asked('DROPPED', 5),
+            asked('DOWNGRADED', 7),
+            asked('DROPPED', 0),
+            asked('DROPPED', 5, true),
+        ];
+        const view = toPlanView({ ...plan, phases: [{ ...plan.phases[1], weeks }] }, [], '2026-10-21');
+        expect([view.keptWeeks, view.stillOverWeeks]).toEqual([1, 2]);
+    });
+});
+
 describe('budgetBarState', () => {
     const session = (status: 'PLANNED' | 'DONE' | 'SKIPPED', plannedLoad: number) => ({
         id: `s-${status}`,

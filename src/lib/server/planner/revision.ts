@@ -301,11 +301,11 @@ function claimRevision(claim: RevisionClaim): Promise<string | null> {
 
 /**
  * 0013's ask over the athlete's own remaining sessions, when the week is over budget; null otherwise.
- * A week kept over budget, or with a question still open, is not asked again.
+ * One ask per week (#425): a week already asked, answered or not, is not asked again.
  */
 function athleteAsk({ phase, week }: CurrentWeek, today: string, reason: RevisionReason): ConflictRecord | null {
     if (week.recoveryBudget == null || reason.overspend <= 0) return null;
-    if (week.decision === 'KEPT' || week.decision === 'PENDING') return null;
+    if (week.decision != null) return null;
     if (!isSchoolId(phase.school)) return null;
     const school = getSchool(phase.school);
     const remaining = week.sessions.filter((s) => s.status === 'PLANNED' && toIsoDate(s.scheduledDate) >= today);
@@ -330,7 +330,8 @@ function athleteAsk({ phase, week }: CurrentWeek, today: string, reason: Revisio
         scheduledDate: toIsoDate(remaining[i].scheduledDate),
         sequence: remaining[i].sequence,
     });
-    return askRecordOf(ask, ref, readConflict(week.conflict)?.placement ?? null);
+    const record = askRecordOf(ask, ref, readConflict(week.conflict)?.placement ?? null);
+    return record?.budget?.kind === 'ASK' ? { ...record, budget: { ...record.budget, ownSessions: true } } : record;
 }
 
 /**
@@ -538,9 +539,13 @@ async function storeRevisionOutput(userId: string, week: JobWeek, request: AiReq
 
     const { anchor, written, costs } = read;
     const resolution = resolveBudget(week, target, read);
-    const kept = written.map((_, i) => i).filter((i) => resolution.kind !== 'trim' || !resolution.removed.includes(i));
+    // One ask per week (#425): once the athlete answered, only easy volume goes and the rest is accepted.
+    const answered = week.decision != null && week.decision !== 'PENDING';
+    const trims = resolution.kind === 'trim' || (resolution.kind === 'ask' && answered);
+    const kept = written.map((_, i) => i).filter((i) => !trims || !resolution.removed.includes(i));
     const { replaced, supersedes, sequenceOf } = placeRevision(week, target, written, kept);
-    const ask = askRecordOf(resolution, (i) => ({ scheduledDate: written[i].scheduledDate, sequence: sequenceOf(i) }));
+    const ref = (i: number) => ({ scheduledDate: written[i].scheduledDate, sequence: sequenceOf(i) });
+    const ask = answered ? null : askRecordOf(resolution, ref);
     const verdict = readRevisionReason(week.revisionReason);
     const moved = movedSessions(
         week.sessions
