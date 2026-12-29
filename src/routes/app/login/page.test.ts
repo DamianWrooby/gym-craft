@@ -16,6 +16,8 @@ vi.mock('bcrypt', () => ({
     },
 }));
 
+vi.mock('$lib/server/email-verification', () => ({ sendVerification: vi.fn() }));
+
 vi.mock('$lib/utils/environment', () => ({
     isProduction: vi.fn(),
 }));
@@ -26,6 +28,7 @@ vi.mock('$lib/utils/form-validation', () => ({
 
 const { db } = await import('$lib/database');
 import { actions } from './+page.server';
+import { sendVerification } from '$lib/server/email-verification';
 import { isProduction } from '$lib/utils/environment';
 import { isString } from '$lib/utils/form-validation';
 import bcrypt from 'bcrypt';
@@ -33,6 +36,8 @@ import crypto from 'crypto';
 
 const mockFindUniqueUser = db.user.findUnique as unknown as Mock;
 const mockUpdateUser = db.user.update as unknown as Mock;
+
+const john = { id: 'u1', username: 'john', email: 'john@x.com', emailVerified: true, passwordHash: 'hashed' };
 
 function mockRequestWithFormData({
     username = 'john',
@@ -66,10 +71,7 @@ beforeEach(() => {
     vi.mocked(isString).mockReturnValue(true);
     vi.mocked(isProduction).mockReturnValue(true);
 
-    mockFindUniqueUser.mockResolvedValue({
-        username: 'john',
-        passwordHash: 'hashed',
-    });
+    mockFindUniqueUser.mockResolvedValue(john);
     (bcrypt.compare as unknown as Mock).mockResolvedValue(true);
     mockUpdateUser.mockResolvedValue({ userAuthToken: 'uuid' });
 });
@@ -138,5 +140,48 @@ ActionFailure {
             });
             expect(e).toMatchObject({ status: 302, location: '/app' });
         }
+    });
+});
+
+describe('an unverified account', () => {
+    const login = actions.login as Action;
+    const resend = actions.resend as Action;
+
+    beforeEach(() => mockFindUniqueUser.mockResolvedValue({ ...john, emailVerified: false }));
+
+    it('cannot log in', async () => {
+        const event = mockRequestWithFormData({});
+        expect(await login(event)).toMatchObject({ status: 403, data: { unverified: true } });
+        expect(mockUpdateUser).not.toHaveBeenCalled();
+        expect(event.cookies.set).not.toHaveBeenCalled();
+    });
+
+    it.each([
+        ['login', login],
+        ['resend', resend],
+    ])('stays hidden from a wrong password on %s', async (_name, action) => {
+        (bcrypt.compare as unknown as Mock).mockResolvedValue(false);
+        expect(await action(mockRequestWithFormData({}))).toMatchObject({ status: 400, data: { credentials: true } });
+        expect(sendVerification).not.toHaveBeenCalled();
+    });
+
+    it('gets a new link with the right password', async () => {
+        vi.mocked(sendVerification).mockResolvedValue('sent');
+        expect(await resend(mockRequestWithFormData({}))).toEqual({ resent: true });
+        expect(sendVerification).toHaveBeenCalledWith(expect.objectContaining({ id: 'u1', email: 'john@x.com' }));
+    });
+
+    it('is told when it asked too often or the email failed', async () => {
+        vi.spyOn(console, 'error').mockImplementation(() => undefined);
+        vi.mocked(sendVerification).mockResolvedValue('limited');
+        expect(await resend(mockRequestWithFormData({}))).toMatchObject({ status: 429, data: { resendLimited: true } });
+        vi.mocked(sendVerification).mockRejectedValue(new Error('mailgun down'));
+        expect(await resend(mockRequestWithFormData({}))).toMatchObject({ status: 502, data: { resendFailed: true } });
+    });
+
+    it('sends nothing for a verified account', async () => {
+        mockFindUniqueUser.mockResolvedValue(john);
+        expect(await resend(mockRequestWithFormData({}))).toEqual({ alreadyVerified: true });
+        expect(sendVerification).not.toHaveBeenCalled();
     });
 });

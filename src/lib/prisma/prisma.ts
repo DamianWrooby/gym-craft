@@ -3,6 +3,7 @@ import { currentMonthStartIso } from '$lib/utils/iso-week';
 import { reportSummaryPreview } from '$lib/utils/report-format';
 import { fail } from 'assert';
 import NodeCache from 'node-cache';
+import { isEmailVerifiedElsewhere } from '$lib/server/email-match';
 import type { AthleteProfile, Prisma, ReportType, RunningGoal, TrainingReport, User } from '@prisma/client';
 import bcrypt from 'bcrypt';
 
@@ -70,12 +71,16 @@ export async function verifyToken(userId: string, token: string): Promise<boolea
                 gte: new Date(Date.now()),
             },
         },
+        include: { User: { select: { email: true } } },
     });
 
     if (!verificationToken) throw new Error('Invalid or expired token');
 
     const isMatch = await bcrypt.compare(token, verificationToken.tokenHash);
     if (!isMatch) throw new Error('Invalid token');
+
+    // Two sign-ups can hold a link for the same address; only the first to use it gets the address.
+    if (await isEmailVerifiedElsewhere(userId, verificationToken.User.email)) throw new Error('Email already in use');
 
     // Mark the token as used
     await db.verificationToken.update({
@@ -95,33 +100,6 @@ export async function verifyToken(userId: string, token: string): Promise<boolea
         },
         data: {
             emailVerified: true,
-        },
-    });
-
-    return true;
-}
-
-export async function invalidatePreviousToken(userId: string): Promise<boolean> {
-    const verificationToken = await db.verificationToken.findFirst({
-        where: {
-            userId: userId,
-            isUsed: false,
-            expiresAt: {
-                gte: new Date(Date.now()),
-            },
-        },
-    });
-    if (!verificationToken) return false;
-
-    await db.verificationToken.update({
-        where: {
-            id: verificationToken.id,
-            userId: userId,
-            isUsed: false,
-        },
-        data: {
-            isUsed: true,
-            usedAt: new Date(),
         },
     });
 

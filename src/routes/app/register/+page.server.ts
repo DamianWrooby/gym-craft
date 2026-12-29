@@ -4,7 +4,7 @@ import type { Action, Actions } from '../$types';
 import { Role } from '@prisma/client';
 import bcrypt from 'bcrypt';
 import crypto from 'crypto';
-import { sendVerificationToken } from '$lib/server/mail';
+import { sendVerification } from '$lib/server/email-verification';
 import { validateRegisterFormData, isString } from '$lib/utils/form-validation';
 import { to } from 'await-to-js';
 import { SUPPORTED_LOCALES, pickLocale } from '@/constants/locale.constants';
@@ -38,12 +38,7 @@ const register: Action = async ({ request }) => {
     });
     if (userExists) return fail(400, { accountExists: true });
 
-    const emailExists = await db.user.findFirst({
-        where: { email },
-        select: { email: true },
-    });
-    if (emailExists) return fail(400, { accountExists: true });
-
+    // A known email is not reported here: `sendVerification` tells its owner by email instead.
     const existingRole = await db.roles.findUnique({ where: { name: Role.USER } });
     if (!existingRole) await db.roles.create({ data: { name: Role.USER } });
 
@@ -60,9 +55,9 @@ const register: Action = async ({ request }) => {
         },
     });
 
-    const [err, verificationToken] = await to(sendVerificationToken(createdUser.id, createdUser.email));
+    const [err] = await to(sendVerification(createdUser));
     if (err) error(500, m.api_verify_not_sent());
-    if (verificationToken) redirect(303, '/verification-mail-sent');
+    redirect(303, '/verification-mail-sent');
 };
 
 export const actions: Actions = { register };

@@ -66,6 +66,26 @@
                 <p class="text-center text-primary-500 pb-5">{m.login_wrong_credentials()}</p>
             {/if}
 
+            {#if form?.unverified}
+                <div class="text-center pb-5" role="alert">
+                    <p class="text-primary-500">{m.login_unverified()}</p>
+                    {#if form.resendLimited}
+                        <p class="pt-2">{m.verify_resend_limited()}</p>
+                    {:else if form.resendFailed}
+                        <p class="pt-2">{m.home_verify_failed()}</p>
+                    {/if}
+                    <button
+                        class="btn btn-sm variant-soft-primary mt-3"
+                        type="submit"
+                        formaction="?/resend"
+                        disabled={loading}>{m.home_verify_resend()}</button>
+                </div>
+            {:else if form?.resent}
+                <p class="text-center pb-5" role="status">{m.home_verify_sent()}</p>
+            {:else if form?.alreadyVerified}
+                <p class="text-center pb-5" role="status">{m.verify_success()}</p>
+            {/if}
+
             <div class="text-center">
                 <button class="btn variant-filled-primary" type="submit" disabled={loading}>
                     {#if loading}

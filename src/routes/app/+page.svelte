@@ -42,11 +42,8 @@
     };
 
     const resendVerificationEmail = async () => {
-        const body = JSON.stringify({ email: user.email });
-
         const response: Response = await fetch(`/api/email-verification/${user.id}`, {
             method: 'POST',
-            body,
         });
 
         if (response.ok) {

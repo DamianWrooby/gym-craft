@@ -8,3 +8,11 @@ export function generateEmailTemplate(baseUrl: string, userId: string, token: st
 			</br>
 			<a style="" href="${baseUrl}/verify/${userId}/${token}">${m.email_verify_link()}</a>`;
 }
+
+export function generateAccountExistsEmail(baseUrl: string): string {
+    return `<p>${m.email_account_exists_intro()}</p>
+<p>${m.email_account_exists_help()}</p>
+<p><a href="${baseUrl}/login">${m.login_submit()}</a></p>
+<p><a href="${baseUrl}/forgot-password">${m.email_password_changed_link()}</a></p>
+<p>${m.email_account_exists_ignore()}</p>`;
+}
