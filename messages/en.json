@@ -470,6 +470,8 @@
     "pull_next": "Week {n} is next",
     "pull_mark_first": "Mark these sessions first. They are not confirmed.",
     "pull_outlook_question": "How does week {n} look?",
+    "pull_suggest_ill": "Suggested because you checked in ill in the last 7 days. You can change it.",
+    "pull_suggest_busy": "Suggested for a lighter week. Poor days in the last 7 days: {days}. You can change it.",
     "pull_writing": "Writing the week…",
     "pull_wait": "This takes up to a minute. You can close this tab.",
     "pull_offline": "Week {n} was requested, but the connection dropped. Reload the page when you are back online.",

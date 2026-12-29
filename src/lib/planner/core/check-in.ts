@@ -21,7 +21,7 @@ export interface CheckInProposal {
 }
 
 /** Two poor days or one ill day in the current week propose a revision (story 78). */
-const POOR_DAYS_TO_PROPOSE = 2;
+export const POOR_DAYS_TO_PROPOSE = 2;
 
 /**
  * Counts this week's check-ins after `after`, the day of the last dismissal or revision: those

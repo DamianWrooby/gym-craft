@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { OUTLOOK_FACTORS, pullTarget, unconfirmedSessions } from './pull';
+import type { CheckIn, CheckInReason, Feeling } from './check-in';
+import { OUTLOOK_FACTORS, pullTarget, suggestOutlook, unconfirmedSessions } from './pull';
 
 const weeks = [
     { id: 'w1', startDate: '2026-10-12', endDate: '2026-10-18', hasRequest: true },
@@ -48,5 +49,43 @@ describe('unconfirmedSessions', () => {
 describe('OUTLOOK_FACTORS', () => {
     it('holds the judged values of ADR 0024', () => {
         expect(OUTLOOK_FACTORS).toEqual({ NORMAL: 1, BUSY: 0.85, TRAVEL: 0.85, ILL: 0.6 });
+    });
+});
+
+describe('suggestOutlook', () => {
+    const today = '2026-10-20';
+    const day = (date: string, feeling: Feeling, reason: CheckInReason | null = null): CheckIn => ({
+        date: `2026-10-${date}`,
+        feeling,
+        reason,
+    });
+
+    it('suggests nothing without check-ins, with good ones, or after a single poor day', () => {
+        expect(suggestOutlook([], today)).toBeNull();
+        expect(suggestOutlook([day('19', 'GOOD'), day('20', 'SO_SO')], today)).toBeNull();
+        expect(suggestOutlook([day('19', 'POOR', 'TIRED')], today)).toBeNull();
+    });
+
+    it('suggests a lighter week after two poor days, a good day between or not', () => {
+        const poor = [day('16', 'POOR', 'SORE'), day('19', 'POOR')];
+        expect(suggestOutlook(poor, today)).toEqual({ outlook: 'BUSY', poorDays: 2 });
+        expect(suggestOutlook([...poor, day('17', 'GOOD')], today)).toEqual({ outlook: 'BUSY', poorDays: 2 });
+    });
+
+    it('suggests ill after one ill day, and a missing check-in since is not a recovery', () => {
+        expect(suggestOutlook([day('15', 'POOR', 'ILL')], today)).toEqual({ outlook: 'ILL', poorDays: 1 });
+        expect(suggestOutlook([day('15', 'POOR', 'ILL'), day('18', 'SO_SO')], today)?.outlook).toBe('ILL');
+    });
+
+    it('drops ill once a good day follows it', () => {
+        const recovered = [day('17', 'GOOD'), day('15', 'POOR', 'ILL')];
+        expect(suggestOutlook(recovered, today)).toBeNull();
+        expect(suggestOutlook([...recovered, day('19', 'POOR', 'ILL')], today)?.outlook).toBe('ILL');
+    });
+
+    it('reads the last seven days only, today included', () => {
+        expect(suggestOutlook([day('13', 'POOR', 'ILL')], today)).toBeNull();
+        expect(suggestOutlook([day('14', 'POOR', 'ILL')], today)?.outlook).toBe('ILL');
+        expect(suggestOutlook([day('20', 'POOR', 'ILL')], today)?.outlook).toBe('ILL');
     });
 });
