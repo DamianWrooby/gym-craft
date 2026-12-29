@@ -21,11 +21,8 @@ export default defineConfig({
     plugins: [
         paraglideVitePlugin({
             project: './project.inlang',
+            // The other options, shared with `npm run i18n:compile`, are in project.inlang/paraglide.config.js.
             outdir: './src/lib/paraglide',
-            // Keep in sync with the i18n:compile script in package.json.
-            // Marketing: the URL prefix. Server: the hook's resolved locale (ADR 0028). Browser: the cookie
-            // the hook mirrors it into.
-            strategy: ['custom-marketing', 'custom-resolved', 'cookie', 'baseLocale'],
         }),
         sveltekit(),
         purgeCss(),
