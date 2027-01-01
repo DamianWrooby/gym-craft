@@ -25,7 +25,7 @@
 {#if $cookieBannerOpened}
     <aside
         aria-labelledby="cookie-consent-title"
-        class="alert variant-filled-tertiary dark:variant-filled-surface fixed flex-col z-10 w-full bottom-20 md:w-1/4 md:right-2.5"
+        class="cookie-consent alert variant-filled-tertiary dark:variant-filled-surface fixed flex-col z-10 w-full bottom-20 md:w-1/4 md:right-2.5"
         transition:fade|local={{ duration: 50 }}>
         <div class="alert-message">
             <h3 id="cookie-consent-title" class="h3">{m.cookie_banner_title()}</h3>

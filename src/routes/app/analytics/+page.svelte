@@ -164,9 +164,12 @@
 
         {#await data.summary}
             <h3 class="text-xs uppercase tracking-wide opacity-60 mb-2">{m.analytics_load_heading()}</h3>
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 md:gap-4 mb-6">
-                {#each [m.analytics_load(), m.analytics_monotony(), m.analytics_sessions()] as label (label)}
-                    <div class="card variant-soft-surface p-4 flex flex-col gap-2">
+            <div class="grid grid-cols-2 lg:grid-cols-3 gap-3 md:gap-4 mb-6">
+                {#each [m.analytics_load(), m.analytics_monotony(), m.analytics_sessions()] as label, i (label)}
+                    <div
+                        class="{i === 0
+                            ? 'col-span-2 lg:col-span-1 '
+                            : ''}card variant-soft-surface p-4 flex flex-col gap-2">
                         <span class="text-xs uppercase opacity-60">{label}</span>
                         <SkeletonBlock height="h-6" width="w-2/3" />
                         <SkeletonBlock height="h-3" width="w-1/2" />
@@ -174,7 +177,7 @@
                 {/each}
             </div>
             <h3 class="text-xs uppercase tracking-wide opacity-60 mb-2">{m.analytics_distance_heading()}</h3>
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4 mb-10">
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4 mb-10">
                 <div class="card variant-soft-surface p-4 flex flex-col gap-2">
                     <span class="text-xs uppercase opacity-60">{m.analytics_modality_running()}</span>
                     <SkeletonBlock height="h-6" width="w-2/3" />
@@ -186,8 +189,8 @@
                  per sport. The two headings state that, so no tile has to be read as a claim
                  about running alone. -->
             <h3 class="text-xs uppercase tracking-wide opacity-60 mb-2">{m.analytics_load_heading()}</h3>
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 md:gap-4 mb-6">
-                <div class="card variant-soft-surface p-4 flex flex-col gap-1">
+            <div class="grid grid-cols-2 lg:grid-cols-3 gap-3 md:gap-4 mb-6">
+                <div class="col-span-2 lg:col-span-1 card variant-soft-surface p-4 flex flex-col gap-1">
                     <span class="text-xs uppercase opacity-60">{m.analytics_load()}</span>
                     {#if summary.hasActivities && summary.hasSufficientHistory && summary.acwr > 0}
                         <span class="text-lg font-bold {STATUS_CLASS[summary.loadStatus]}">
@@ -219,7 +222,7 @@
             </div>
 
             <h3 class="text-xs uppercase tracking-wide opacity-60 mb-2">{m.analytics_distance_heading()}</h3>
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4 mb-10">
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4 mb-10">
                 {#each visibleDistances(summary.distanceByModality) as entry (entry.modality)}
                     <div class="card variant-soft-surface p-4 flex flex-col gap-1">
                         <span class="text-xs uppercase opacity-60">{MODALITY_LABEL[entry.modality]()}</span>

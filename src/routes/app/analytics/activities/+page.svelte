@@ -76,7 +76,11 @@
 
 <Card width="3/4">
     <div class="flex justify-between items-center pb-2">
-        <button type="button" on:click={() => goto('/app/analytics')} aria-label={m.activities_back()}>
+        <button
+            type="button"
+            class="-m-2.5 p-2.5"
+            on:click={() => goto('/app/analytics')}
+            aria-label={m.activities_back()}>
             <ArrowLeftIcon class="cursor-pointer text-surface-400 hover:text-surface-300" />
         </button>
     </div>
@@ -84,16 +88,16 @@
     <div class="md:w-3/4 m-auto pb-8">
         <h2 class="h2 text-center text-xl py-4">{m.activities_heading()}</h2>
 
-        <div class="flex flex-col md:flex-row gap-4 justify-center items-center md:items-end mb-2">
-            <label class="label">
+        <div class="grid min-[360px]:grid-cols-2 gap-3 md:flex md:gap-4 md:justify-center md:items-end mb-2">
+            <label class="label min-w-0">
                 <span>{m.activities_start_date()}</span>
                 <input type="date" class="input" bind:value={startDate} max={endDate || maxDate} />
             </label>
-            <label class="label">
+            <label class="label min-w-0">
                 <span>{m.activities_end_date()}</span>
                 <input type="date" class="input" bind:value={endDate} min={startDate} max={maxDate} />
             </label>
-            <button type="button" class="btn variant-filled-primary" on:click={applyFilter}
+            <button type="button" class="btn variant-filled-primary min-[360px]:col-span-2" on:click={applyFilter}
                 >{m.activities_apply_filter()}</button>
         </div>
         {#if dateError}

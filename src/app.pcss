@@ -40,11 +40,45 @@ body {
     /* Without a clipping overflow, a flex item's min-width falls back to its content's
        width, so #page would grow past the screen and leave the top bar and footer
        narrower than the content. min-width: 0 keeps it at the screen width. */
+    /* Keep content clear of a notch now that the page reaches the screen edges (viewport-fit=cover). */
+    #appShell {
+        padding-left: env(safe-area-inset-left);
+        padding-right: env(safe-area-inset-right);
+    }
+    /* iOS zooms into a focused field whose text is smaller than 16px, and stays zoomed. */
+    input:not([type='checkbox']):not([type='radio']),
+    select,
+    textarea {
+        font-size: 16px !important;
+    }
+    /* Phone tab bar: keep it above the home indicator, and everything else above it. */
+    .bottom-nav {
+        padding-bottom: env(safe-area-inset-bottom);
+        view-transition-name: bottom-nav;
+    }
+    body:has(.bottom-nav) {
+        --bottom-nav-space: calc(3.5rem + 1px + env(safe-area-inset-bottom));
+    }
+    #appShell {
+        padding-bottom: var(--bottom-nav-space, 0px);
+    }
+    .snackbar-wrapper {
+        bottom: var(--bottom-nav-space, 0px) !important;
+    }
+    .cookie-consent {
+        bottom: calc(var(--bottom-nav-space, 0px) + 1rem);
+    }
     #appShell > .flex-auto,
     #appShell #page {
         height: auto;
         min-width: 0;
         overflow: visible;
+    }
+}
+
+@media (pointer: coarse) {
+    .btn-sm {
+        min-height: 2.5rem;
     }
 }
 

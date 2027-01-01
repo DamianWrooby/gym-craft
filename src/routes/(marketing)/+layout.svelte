@@ -25,9 +25,13 @@
 
 <AppShell>
     <svelte:fragment slot="header">
-        <AppBar background="bg-primary-500">
+        <AppBar
+            background="bg-primary-500"
+            padding="px-2 py-3 sm:p-4"
+            gap="gap-2 sm:gap-4"
+            slotTrail="!space-x-1 sm:!space-x-4">
             <svelte:fragment slot="lead">
-                <a class="px-4 text-surface-500 hover:text-tertiary-500 block md:hidden" href="/app">
+                <a class="px-2 sm:px-4 text-surface-500 hover:text-tertiary-500 block md:hidden" href="/app">
                     <HomeIcon />
                 </a>
                 <a class="px-4 text-surface-500 hover:text-tertiary-500 w-40 hidden md:block" href="/app">
@@ -36,8 +40,10 @@
             </svelte:fragment>
             <svelte:fragment slot="trail">
                 <nav class="flex items-center text-surface-500 font-semibold whitespace-nowrap">
-                    <a class="px-4 hover:text-tertiary-500" href="/app/login">{m.mk_nav_login()}</a>
-                    <a class="px-4 hover:text-tertiary-500" href="/app/register">{m.mk_nav_register()}</a>
+                    <a class="px-2 sm:px-4 py-2.5 md:py-0 hover:text-tertiary-500" href="/app/login"
+                        >{m.mk_nav_login()}</a>
+                    <a class="px-2 sm:px-4 py-2.5 md:py-0 hover:text-tertiary-500" href="/app/register"
+                        >{m.mk_nav_register()}</a>
                 </nav>
                 <LightSwitch></LightSwitch>
             </svelte:fragment>

@@ -1,0 +1,25 @@
+{
+    "id": "/app",
+    "name": "GymCraft",
+    "short_name": "GymCraft",
+    "description": "Personalized training plans and Garmin analytics, powered by AI.",
+    "start_url": "/app/plan",
+    "scope": "/",
+    "display": "standalone",
+    "theme_color": "#d4163c",
+    "background_color": "#0f172a",
+    "categories": ["fitness", "health", "sports"],
+    "icons": [
+        { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+        { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+        { "src": "/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    ],
+    "shortcuts": [
+        { "name": "Plan", "url": "/app/plan", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] },
+        {
+            "name": "Analytics",
+            "url": "/app/analytics",
+            "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }]
+        }
+    ]
+}
