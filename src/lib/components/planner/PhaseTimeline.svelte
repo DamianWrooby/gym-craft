@@ -14,6 +14,9 @@
 
     $: fixtureWeeks = new Map(plan.fixtures.map((f) => [f.weekIndex, f]));
 
+    const holdsRace = (week: PlanView['weeks'][number], race: PlanView['goalRace']) =>
+        race != null && race.date >= week.startDate && race.date <= week.endDate;
+
     function weekAria(index: number): string {
         const week = plan.weeks[index];
         const fixture = fixtureWeeks.get(index);
@@ -29,6 +32,7 @@
                   : m.timeline_written(),
         );
         if (fixture) parts.push(m.timeline_tune_up({ name: fixture.name ?? m.timeline_race() }));
+        if (holdsRace(week, plan.goalRace)) parts.push(m.calendar_goal_race());
         return parts.join(', ');
     }
 </script>
@@ -67,7 +71,7 @@
                                 <span class="absolute -top-3 left-1/2 -translate-x-1/2 text-[10px]" aria-hidden="true"
                                     >⏱</span>
                             {/if}
-                            {#if fixture}
+                            {#if fixture || holdsRace(week, plan.goalRace)}
                                 <span class="absolute -top-3 left-1/2 -translate-x-1/2 text-[10px]" aria-hidden="true"
                                     >⚑</span>
                             {/if}
@@ -90,6 +94,6 @@
         <span>▁ {m.timeline_cutback()}</span>
         <span>▂ {m.timeline_taper()}</span>
         <span>⏱ {m.timeline_time_trial()}</span>
-        <span>⚑ {m.timeline_tune_up_legend()}</span>
+        <span>⚑ {plan.goalRace ? m.timeline_race() : m.timeline_tune_up_legend()}</span>
     </div>
 </section>

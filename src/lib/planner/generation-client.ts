@@ -53,10 +53,10 @@ export async function pullWeek(
     userId: string,
     weekId: string,
     body: { outlook: string; confirmations: { sessionId: string; status: 'DONE' | 'SKIPPED' }[] },
-): Promise<{ aiRequestId: string } | ClientError> {
+): Promise<{ aiRequestId: string | null } | ClientError> {
     const result = await post(`/api/user/${userId}/plan/weeks/${weekId}/pull`, body);
     if (!result.ok) return failure(result, m.client_write_week_failed());
-    return result.json?.data as { aiRequestId: string };
+    return result.json?.data as { aiRequestId: string | null };
 }
 
 export async function answerDecision(

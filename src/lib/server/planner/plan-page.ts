@@ -5,6 +5,7 @@ import { getAthleteProfile, getRunningGoals } from '$lib/prisma/prisma';
 import { db } from '$lib/database';
 import { toPlanView, type PlanView, type PlanViewActivity, type PlanViewSession } from '$lib/planner/plan-view';
 import { unconfirmedSessions } from '$lib/planner/core/pull';
+import { goalRaceOf } from '$lib/planner/core/goal-race';
 import { activityKindOf } from '$lib/planner/core/match';
 import type { PlanRationale } from '$lib/planner/core/explain';
 import type { ConflictRecord } from '$lib/planner/core/conflict';
@@ -109,6 +110,8 @@ export async function readPlanPage(userId: string, tier: SubscriptionTier): Prom
             endDate: toIsoDate(plan.endDate),
             goalId: plan.goalId,
             goalName: plan.goal.targetEventName ?? plan.goal.goalType,
+            goalRace: goalRaceOf(plan.goal, toIsoDate(plan.endDate)),
+            goalDate: plan.goal.targetEventDate ? toIsoDate(plan.goal.targetEventDate) : null,
             rationale: plan.rationale as unknown as PlanRationale | null,
             phases: plan.phases.map((p) => ({
                 ordinal: p.ordinal,

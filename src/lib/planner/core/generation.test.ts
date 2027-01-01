@@ -204,3 +204,15 @@ describe('validateGeneration', () => {
         expect(result.placementTrim?.asked?.title).toBe('Intervals');
     });
 });
+
+describe('validateGeneration: goal race', () => {
+    it('removes what the model wrote on race day without asking, and keeps the rest', () => {
+        const racing = { ...ctx, placement: { ...ctx.placement, raceDate: '2026-10-25' } };
+        const result = validateGeneration(output([q1, lift, long]), racing);
+        expect(result.ok).toBe(true);
+        if (!result.ok) return;
+        expect(result.sessions.map((s) => s.scheduledDate)).toEqual(['2026-10-20', '2026-10-22']);
+        expect(result.placementTrim?.removed.map((r) => r.title)).toEqual(['Long run']);
+        expect(result.placementTrim?.asked).toBeNull();
+    });
+});

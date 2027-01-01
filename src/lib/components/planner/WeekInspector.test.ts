@@ -8,6 +8,7 @@ vi.mock('$env/static/public', () => ({ PUBLIC_APP_ENV: 'development' }));
 vi.mock('@skeletonlabs/skeleton', async (original) => ({ ...(await original<object>()), getModalStore: () => ({}) }));
 
 import { toPlanView, type PlanView, type PlanViewSession, type PlanViewWeek } from '$lib/planner/plan-view';
+import type { GoalRace } from '$lib/planner/core/goal-race';
 import { discardDraft, sessionDrafts } from '$lib/planner/session-drafts';
 import { weekAnswers } from '$lib/planner/week-decisions';
 import WeekInspector from './WeekInspector.svelte';
@@ -27,7 +28,11 @@ const ride = (id: string, title: string, scheduledDate: string): PlanViewSession
     body: { bodyVersion: 1, title, modality: 'ride', durationMin: 45, effort: 'easy' },
 });
 
-function planWith(sessions: PlanViewSession[], changes: Partial<PlanViewWeek> = {}): PlanView {
+function planWith(
+    sessions: PlanViewSession[],
+    changes: Partial<PlanViewWeek> = {},
+    goalRace: GoalRace | null = null,
+): PlanView {
     const week = {
         id: 'week-1',
         startDate: '2026-10-12',
@@ -55,6 +60,8 @@ function planWith(sessions: PlanViewSession[], changes: Partial<PlanViewWeek> = 
             ...dates,
             goalId: 'g1',
             goalName: 'Half',
+            goalRace,
+            goalDate: goalRace?.date ?? null,
             rationale: null,
             phases: [{ ...phase, ...dates, weeks: [week] }],
         },
@@ -314,5 +321,17 @@ describe('record a time trial', () => {
         expect(await screen.findByText('no')).toBeInTheDocument();
         expect(screen.getByRole('article')).toHaveAttribute('data-status', 'PLANNED');
         expect(screen.getByLabelText('Minutes')).toHaveValue(22);
+    });
+});
+
+describe('the goal race', () => {
+    it('shows on race day with its target time and pace, in a week with no sessions', () => {
+        const race = { date: '2026-10-18', name: 'City Half', distanceM: 21097, targetTimeSec: 6300 };
+        render(WeekInspector, { plan: planWith([], {}, race), index: 0, userId: 'user-1', proxySession: null });
+        const card = screen.getByRole('article', { name: 'Goal race' });
+        expect(card.textContent).toContain('City Half');
+        expect(card.textContent).toContain('1:45:00');
+        expect(card.textContent).toContain('4:58 /km');
+        expect(screen.getByText(/not counted in this week's budget/)).toBeTruthy();
     });
 });

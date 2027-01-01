@@ -217,4 +217,35 @@ describe('POST /api/user/[id]/plan/weeks/[weekId]/pull', () => {
             budgetAbsence: 'SHORT_HISTORY',
         });
     });
+
+    describe('into the goal race', () => {
+        const racePlan = (endDate: string) => ({
+            ...activePlan(),
+            endDate: d(endDate),
+            goal: {
+                goalType: 'RACE',
+                targetEventDate: d(endDate),
+                targetEventName: 'City Half',
+                targetDistanceM: 21097,
+                targetTimeSec: null,
+            },
+        });
+
+        it('tells the AI about the race and stores its day for finalize', async () => {
+            db.plan.findFirst.mockResolvedValueOnce(racePlan('2026-10-25'));
+            await post(validBody);
+            const input = tx.aiRequest.create.mock.calls[0][0].data.input;
+            expect(input.raceDate).toBe('2026-10-25');
+            expect(input.user).toContain('City Half');
+        });
+
+        it('writes a week with only race day left without an AI call', async () => {
+            db.plan.findFirst.mockResolvedValueOnce(racePlan('2026-10-19'));
+            const response = await post(validBody);
+            expect(response.status).toBe(201);
+            expect(await response.json()).toEqual({ data: { weekId: 'week-2', aiRequestId: null } });
+            expect(tx.aiRequest.create).not.toHaveBeenCalled();
+            expect(tx.planWeek.updateMany.mock.calls[0][0].data).toMatchObject({ generation: 'GENERATED' });
+        });
+    });
 });

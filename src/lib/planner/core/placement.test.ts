@@ -96,3 +96,28 @@ describe('placementViolations', () => {
         ]);
     });
 });
+
+describe('placementViolations: goal race', () => {
+    const raceWeek = { ...ctx, raceDate: day(6) };
+
+    it('accepts easy running up to the day before the race', () => {
+        expect(placementViolations([runOn(1, 'q1'), runOn(3), runOn(5)], raceWeek)).toEqual([]);
+    });
+
+    it('allows nothing on race day, not even an easy run', () => {
+        expect(placementViolations([runOn(6)], raceWeek)).toEqual([expect.stringMatching(/race day/i)]);
+    });
+
+    it.each([
+        ['a key run', runOn(5, 'q1')],
+        ['a light lift', liftOn(5, false)],
+    ])('allows no %s on the day before', (_, session) => {
+        expect(placementViolations([session], raceWeek)).toEqual([expect.stringMatching(/before the race/i)]);
+    });
+
+    it('guards the Sunday before a Monday race in the next week', () => {
+        expect(placementViolations([runOn(6, 'long')], { ...ctx, raceDate: '2026-10-26' })).toEqual([
+            expect.stringMatching(/before the race/i),
+        ]);
+    });
+});

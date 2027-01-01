@@ -302,4 +302,11 @@ describe('POST /api/user/[id]/plan/weeks/[weekId]/finalize', () => {
             expect(conflict.budget).toMatchObject({ kind: 'TRIM', facts: { offered: null } });
         });
     });
+
+    it('never stores a session on race day, even when the AI wrote one', async () => {
+        db.planWeek.findUnique.mockResolvedValueOnce(week({}, { input: { anchor: null, raceDate: '2026-10-18' } }));
+        expect((await post()).status).toBe(200);
+        const rows = tx.plannedSession.createMany.mock.calls[0][0].data;
+        expect(rows.map((r: { body: { title: string } }) => r.body.title)).toEqual(['Lift', 'Hard']);
+    });
 });

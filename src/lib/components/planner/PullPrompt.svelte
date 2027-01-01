@@ -42,7 +42,8 @@
             busy = false;
             return;
         }
-        if (proxySession) {
+        // No request: the week has no day to train on, so the server already wrote it.
+        if (proxySession && result.aiRequestId) {
             const { weekIndex } = pull;
             const input = { userId, weekId: week.id, aiRequestId: result.aiRequestId, session: proxySession };
             const run = await generateWeek(input);

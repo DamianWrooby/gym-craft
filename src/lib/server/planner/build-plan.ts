@@ -12,6 +12,7 @@ import { WEEKDAYS } from '$lib/planner/wizard';
 import type { CreatePlanInput, RaceResultInput } from './validation';
 import { buildWeekPrompt, type AiRequestInput } from './week-prompt';
 import type { GymLevel } from '$lib/planner/core/layout';
+import { goalRaceOf } from '$lib/planner/core/goal-race';
 import { fixturesBetween, toFixtureGoal } from '$lib/planner/core/fixtures';
 
 export interface ContextGoal {
@@ -20,6 +21,7 @@ export interface ContextGoal {
     targetEventName: string | null;
     targetEventDate: Date | null;
     targetDistanceM: number | null;
+    targetTimeSec: number | null;
     archivedAt: Date | null;
     priority: number;
 }
@@ -163,6 +165,7 @@ export function buildPlan(context: PlanningContext, input: CreatePlanInput, toda
         longRunDay: input.longRunDay,
         sameDaySessions: input.sameDaySessions,
         anchor,
+        goalRace: goalRaceOf(goal, endDate),
         fixtures: fixturesBetween(
             context.goals.filter((g) => !g.archivedAt).map(toFixtureGoal),
             goal.id,

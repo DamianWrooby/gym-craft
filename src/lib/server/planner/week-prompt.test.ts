@@ -91,3 +91,57 @@ describe('buildWeekPrompt: distance steps', () => {
         expect(withSchool('PFITZINGER', null)).toContain('every running step must use durationSec');
     });
 });
+
+describe('buildWeekPrompt: goal race', () => {
+    const goalRace = { date: '2026-11-01', name: 'City Half', distanceM: 21097, targetTimeSec: 6300 };
+    const raceWeek = (race: WeekPromptInput['goalRace'], over: Partial<WeekPromptInput['week']> = {}) =>
+        buildWeekPrompt({
+            school: SCHOOLS[0],
+            phase: { name: 'Taper', intent: 'Freshen up', source: 'SCHOOL' },
+            week: {
+                startDate: '2026-10-26',
+                from: '2026-10-26',
+                to: '2026-11-01',
+                isCutback: false,
+                isTaper: true,
+                volumeTarget: 60,
+                volumeUnit: 'MINUTES',
+                strengthSessionTarget: 2,
+                timeTrialDistanceM: null,
+                ...over,
+            },
+            availability: everyDay,
+            longRunDay: 6,
+            sameDaySessions: true,
+            anchor: null,
+            goalRace: race,
+        });
+
+    it('names the race and takes race day off the training days', () => {
+        const input = raceWeek(goalRace);
+        expect(input.raceDate).toBe('2026-11-01');
+        expect(input.user).toContain('2026-11-01, City Half, 21.097 km, target 1:45:00');
+        expect(input.user).not.toContain('2026-11-01 (Sunday)');
+        expect(input.user).toContain('2026-10-31 (Saturday)');
+    });
+
+    it('offers no lift on the day before the race', () => {
+        expect(raceWeek(goalRace, { from: '2026-10-31' }).user).toContain('Strength sessions: exactly 0.');
+    });
+
+    it('shapes the week that ends the day before a Monday race, without a long-run day', () => {
+        const input = raceWeek({ ...goalRace, date: '2026-11-02' });
+        expect(input.raceDate).toBe('2026-11-02');
+        expect(input.user).toContain('2026-11-01 (Sunday)');
+        expect(input.user).not.toContain('— long-run day');
+    });
+
+    it('says nothing in earlier weeks or without a race', () => {
+        for (const race of [{ ...goalRace, date: '2026-11-15' }, null]) {
+            const input = raceWeek(race);
+            expect(input.raceDate).toBeNull();
+            expect(input.user).not.toContain('Goal race');
+            expect(input.user).toContain('— long-run day');
+        }
+    });
+});

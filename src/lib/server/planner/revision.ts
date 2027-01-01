@@ -29,6 +29,7 @@ import {
     type Resolution,
     type SessionRef,
 } from '$lib/planner/core/conflict';
+import { goalRaceOf } from '$lib/planner/core/goal-race';
 import { fixturesBetween, toFixtureGoal } from '$lib/planner/core/fixtures';
 import type { AiRequest, Prisma } from '@prisma/client';
 import { readWeekOutput, type WeekOutput } from './week-generation';
@@ -103,6 +104,7 @@ async function currentWeek(userId: string, today: string) {
     const plan = await db.plan.findFirst({
         where: { userId, state: 'ACTIVE' },
         include: {
+            goal: true,
             phases: {
                 include: {
                     weeks: {
@@ -242,6 +244,7 @@ async function buildRevisionInput(
         longRunDay: plan.longRunDay,
         sameDaySessions: plan.sameDaySessions,
         anchor,
+        goalRace: goalRaceOf(plan.goal, planEnd),
         fixtures: fixturesBetween(goals.map(toFixtureGoal), plan.goalId, today, to),
         revision: {
             done: sessions.filter((s) => s.status === 'DONE').map(line),

@@ -4,6 +4,8 @@ import { addDays, daysBetween } from '$lib/utils/iso-week';
 import { WEEKDAYS, type AvailabilityMap } from '$lib/planner/wizard';
 import type { SchoolDefinition, VolumeUnit } from '$lib/planner/schools/types';
 import { LONG_RUN_KEY } from '$lib/planner/core/placement';
+import { NO_KEY_SESSION_DAYS, NO_LONG_RUN_DAYS, raceShapes, type GoalRace } from '$lib/planner/core/goal-race';
+import { formatDuration } from '$lib/utils/race';
 import { formatVolume } from '$lib/planner/plan-view';
 import { labelPaces } from '$lib/planner/core/targets';
 import type { Anchor } from '$lib/planner/core/anchor';
@@ -21,6 +23,8 @@ export interface AiRequestInput {
      * and pace targets match what the model was told, even if a newer result arrives meanwhile.
      */
     anchor: Anchor | null;
+    /** The goal race these days are written around; finalize checks the placement against it. */
+    raceDate: string | null;
 }
 
 export interface WeekPromptInput {
@@ -47,6 +51,8 @@ export interface WeekPromptInput {
     outlook?: WeekOutlook;
     /** Tune-up races inside the week: fixed sessions the plan schedules around (story 36). */
     fixtures?: { date: string; name: string | null; distanceM: number | null }[];
+    /** The plan's own race (spec #479). Shapes the days that hold it or end just before it. */
+    goalRace?: GoalRace | null;
     /** Set on a revision: the rest of the week is rewritten around what already happened (ADR 0015). */
     revision?: RevisionContext;
 }
@@ -125,17 +131,42 @@ function revisionSections(r: RevisionContext, from: string): string[] {
     ];
 }
 
+/** The days a week may hold a session: training days inside the horizon, without race day. */
+export function trainableDays(
+    week: { startDate: string; from: string; to: string },
+    availability: AvailabilityMap,
+    raceDate: string | null,
+): string[] {
+    const days: string[] = [];
+    for (let date = week.from; date <= week.to; date = addDays(date, 1)) {
+        if (date !== raceDate && availability[WEEKDAYS[daysBetween(week.startDate, date)]]) days.push(date);
+    }
+    return days;
+}
+
+function raceSection(race: GoalRace): string {
+    const facts = [
+        race.name ?? 'race',
+        race.distanceM ? `${race.distanceM / 1000} km` : '',
+        race.targetTimeSec ? `target ${formatDuration(race.targetTimeSec)}` : '',
+    ].filter(Boolean);
+    return [
+        `Goal race, which the whole plan builds to: ${race.date}, ${facts.join(', ')}.`,
+        'Write no session on race day; the running volume target does not include the race.',
+        `Write no long run in the ${NO_LONG_RUN_DAYS} days before it, no key session in the ${NO_KEY_SESSION_DAYS} days before it and no strength session on the day before it.`,
+    ].join(' ');
+}
+
 export function buildWeekPrompt(input: WeekPromptInput): AiRequestInput {
     const { school, phase, week } = input;
-    const days: string[] = [];
-    let liftDays = 0;
-    for (let i = 0; i <= daysBetween(week.from, week.to); i++) {
-        const date = addDays(week.from, i);
-        const weekday = daysBetween(week.startDate, date);
-        if (!input.availability[WEEKDAYS[weekday]]) continue;
-        if (weekday !== input.longRunDay) liftDays++;
-        days.push(`${date} (${DAY_NAMES[weekday]})${weekday === input.longRunDay ? ' — long-run day' : ''}`);
-    }
+    const race = raceShapes(input.goalRace, week.from, week.to) ? input.goalRace : null;
+    const isLongRunDay = (date: string) => daysBetween(week.startDate, date) === input.longRunDay;
+    const dates = trainableDays(week, input.availability, race?.date ?? null);
+    const liftDays = dates.filter((d) => !isLongRunDay(d) && !(race && d === addDays(race.date, -1))).length;
+    const days = dates.map((date) => {
+        const longRun = isLongRunDay(date) && !(race && date >= addDays(race.date, -NO_LONG_RUN_DAYS));
+        return `${date} (${DAY_NAMES[daysBetween(week.startDate, date)]})${longRun ? ' — long-run day' : ''}`;
+    });
     // A partial week can have too few days for its target; asking for more makes a rule-breaking week.
     const strengthSessions = Math.min(week.strengthSessionTarget, liftDays);
 
@@ -150,6 +181,7 @@ export function buildWeekPrompt(input: WeekPromptInput): AiRequestInput {
             ? ''
             : 'Never put a run and a strength session on the same day. If the days run out, write fewer strength sessions.',
         input.outlook && input.outlook !== 'NORMAL' ? OUTLOOK_LINES[input.outlook] : '',
+        race ? raceSection(race) : '',
         week.timeTrialDistanceM
             ? `Schedule a ${week.timeTrialDistanceM / 1000} km time trial as one running session, all-out after a warm-up.`
             : '',
@@ -175,6 +207,7 @@ export function buildWeekPrompt(input: WeekPromptInput): AiRequestInput {
         maxTokens: MAX_TOKENS,
         json: true,
         anchor: input.anchor,
+        raceDate: race?.date ?? null,
     };
 }
 

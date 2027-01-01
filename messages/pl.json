@@ -1034,5 +1034,12 @@
     "wizard_zone_missing": "Wpisz obie granice strefy {zone} jako liczby całkowite.",
     "wizard_zone_range": "Strefa {zone}: górna granica musi być wyższa niż dolna.",
     "wizard_zone_overlap": "Strefa {zone} musi zaczynać się powyżej {previousUpper} bpm, gdzie kończy się strefa {previous}.",
-    "wizard_zone_max": "Strefa {zone}: górna granica może wynosić najwyżej {max} bpm."
+    "wizard_zone_max": "Strefa {zone}: górna granica może wynosić najwyżej {max} bpm.",
+    "calendar_goal_race": "Zawody docelowe",
+    "calendar_race_target": "Cel: {time}",
+    "inspector_goal_race": "Zawody docelowe: {name}, {date}",
+    "inspector_race_budget": "Wysiłek na zawodach nie wlicza się do budżetu tego tygodnia.",
+    "placement_race_day": "Sesja wypada w dniu zawodów",
+    "placement_before_race": "Kluczowy bieg lub sesja siłowa wypada w dniu poprzedzającym zawody",
+    "goal_date_moved": "Twoje zawody są teraz {goalDate}, ale plan nadal kończy się {planDate}. Przesuń plan, aby daty się zgadzały."
 }

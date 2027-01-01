@@ -56,7 +56,8 @@ export async function readWeekOutput(
     if (!isSchoolId(week.phase.school)) throw new Error(`Unknown school on phase: ${week.phase.school}`);
     const school = getSchool(week.phase.school);
 
-    const anchor = (request.input as Partial<AiRequestInput> | null)?.anchor ?? null;
+    const input = request.input as Partial<AiRequestInput> | null;
+    const anchor = input?.anchor ?? null;
     const paces = labelPaces(school, anchor);
     const weekStart = toIsoDate(week.startDate);
     const planStart = toIsoDate(plan.startDate);
@@ -75,6 +76,7 @@ export async function readWeekOutput(
             longRunDay: plan.longRunDay,
             sameDaySessions: plan.sameDaySessions,
             keySessions: school.keySessions.map((k) => k.key),
+            raceDate: input?.raceDate ?? null,
         },
     });
     if (!result.ok) return { ok: false, errors: result.errors };

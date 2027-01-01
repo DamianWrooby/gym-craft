@@ -1,5 +1,6 @@
 // The shape the /app/plan page renders. Built on the server from the stored plan; pure.
 import { tuneUpFixtures, type FixtureGoal, type TuneUpFixture } from './core/fixtures';
+import type { GoalRace } from './core/goal-race';
 import { getSchool, isSchoolId } from './schools/catalogue';
 import { displayPhase, displaySchool } from '$lib/i18n/school-text';
 import type { SchoolId, VolumeUnit } from './schools/types';
@@ -99,6 +100,10 @@ export interface PlanView {
     phases: PlanViewPhase[];
     weeks: PlanViewWeek[];
     fixtures: TuneUpFixture[];
+    /** The plan's own race, on its last day; null when the goal is not a dated race. */
+    goalRace: GoalRace | null;
+    /** The race goal's date when the athlete changed it and the plan did not follow; null when they agree. */
+    movedGoalDate: string | null;
     /** Index of the week holding today; null before the start or after the end. */
     currentWeekIndex: number | null;
     /** Null for plans created before the rationale was stored. */
@@ -117,6 +122,9 @@ export interface StoredPlan {
     endDate: string;
     goalId: string;
     goalName: string;
+    goalRace: GoalRace | null;
+    /** The bound goal's own date, which the athlete can edit on the profile. */
+    goalDate: string | null;
     rationale: PlanRationale | null;
     phases: {
         ordinal: number;
@@ -153,7 +161,7 @@ export function toPlanView(plan: StoredPlan, goals: FixtureGoal[], today: string
 
     const current = weeks.find((w) => today >= w.startDate && today <= w.endDate);
     const pullWeek = pullTarget(
-        weeks.map((w) => ({ ...w, hasRequest: w.request != null })),
+        weeks.map((w) => ({ ...w, hasRequest: w.request != null || w.generation === 'GENERATED' })),
         today,
     );
     return {
@@ -173,6 +181,8 @@ export function toPlanView(plan: StoredPlan, goals: FixtureGoal[], today: string
             endDate: plan.endDate,
             weeks,
         }),
+        goalRace: plan.goalRace,
+        movedGoalDate: plan.goalRace && plan.goalDate !== plan.endDate && today < plan.endDate ? plan.goalDate : null,
         currentWeekIndex: current && today >= plan.startDate && today <= plan.endDate ? current.index : null,
         rationale: plan.rationale,
         keptWeeks: weeks.filter((w) => w.decision === 'KEPT').length,

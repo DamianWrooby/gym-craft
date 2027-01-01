@@ -26,6 +26,8 @@ const plan: StoredPlan = {
     endDate: '2026-11-01',
     goalId: 'g1',
     goalName: 'City Half',
+    goalRace: null,
+    goalDate: null,
     rationale: null,
     phases: [
         {
@@ -180,5 +182,31 @@ describe('budgetBarState', () => {
             decision: null,
         });
         expect(state).toMatchObject({ kind: 'within', evaluation: { plannedTotal: 150, remainder: 350 } });
+    });
+});
+
+describe('toPlanView: goal race', () => {
+    const goalRace = { date: '2026-11-01', name: 'City Half', distanceM: 21097, targetTimeSec: 6300 };
+    const racing = { ...plan, goalRace, goalDate: '2026-11-01' };
+
+    it('carries the race, and no moved date while goal and plan agree', () => {
+        const v = toPlanView(racing, [], '2026-10-21');
+        expect(v.goalRace).toEqual(goalRace);
+        expect(v.movedGoalDate).toBeNull();
+    });
+
+    it('reports a goal date the plan did not follow, until race day', () => {
+        const moved = { ...racing, goalDate: '2026-11-08' };
+        expect(toPlanView(moved, [], '2026-10-21').movedGoalDate).toBe('2026-11-08');
+        expect(toPlanView(moved, [], '2026-11-01').movedGoalDate).toBeNull();
+    });
+
+    it('never pulls again a week written without a request', () => {
+        const [first, second] = plan.phases;
+        const empty = {
+            ...plan,
+            phases: [first, { ...second, weeks: [week('2026-10-19', '2026-10-25', 'GENERATED')] }],
+        };
+        expect(toPlanView(empty, [], '2026-10-14').pull).toBeNull();
     });
 });

@@ -9,7 +9,8 @@ import type { Prisma } from '@prisma/client';
 import { anchorFromContext } from './build-plan';
 import { readAvailability } from './stored';
 import { getPlanningContext } from './repository';
-import { buildWeekPrompt } from './week-prompt';
+import { buildWeekPrompt, trainableDays } from './week-prompt';
+import { goalRaceOf } from '$lib/planner/core/goal-race';
 import { fixturesBetween, toFixtureGoal } from '$lib/planner/core/fixtures';
 import { strikeWeekBudget } from './budget';
 
@@ -22,7 +23,8 @@ export type PullOutcome =
     | { kind: 'no-plan' }
     | { kind: 'not-pullable' }
     | { kind: 'already-pulled' }
-    | { kind: 'pulled'; weekId: string; aiRequestId: string };
+    /** `aiRequestId` is null when the week has no day to train on: no AI call writes it. */
+    | { kind: 'pulled'; weekId: string; aiRequestId: string | null };
 
 class AlreadyPulledError extends Error {}
 
@@ -48,7 +50,8 @@ export async function pullWeek(
             phase,
             startDate: toIsoDate(w.startDate),
             endDate: toIsoDate(w.endDate),
-            hasRequest: w.aiRequestId != null,
+            // A week with no day to train on is written without a request.
+            hasRequest: w.aiRequestId != null || w.generation === 'GENERATED',
         })),
     );
     if (weeks.find((w) => w.id === weekId)?.hasRequest) return { kind: 'already-pulled' };
@@ -65,6 +68,8 @@ export async function pullWeek(
     const weekEnd = addDays(target.startDate, 6);
     const from = planStart > target.startDate ? planStart : target.startDate;
     const to = planEnd < weekEnd ? planEnd : weekEnd;
+    const availability = readAvailability(plan.availability);
+    const goalRace = goalRaceOf(plan.goal, planEnd);
     const prompt = buildWeekPrompt({
         school: getSchool(phase.school),
         phase,
@@ -73,13 +78,15 @@ export async function pullWeek(
             from,
             to,
         },
-        availability: readAvailability(plan.availability),
+        availability,
         longRunDay: plan.longRunDay,
         sameDaySessions: plan.sameDaySessions,
         anchor,
+        goalRace,
         outlook: input.outlook,
         fixtures: fixturesBetween(context.goals.map(toFixtureGoal), plan.goalId, from, to),
     });
+    const empty = trainableDays({ startDate: target.startDate, from, to }, availability, prompt.raceDate).length === 0;
 
     // Struck once here and frozen on the week (ADR 0011); the outlook sizes it once (ADR 0024).
     const outlookFactor = OUTLOOK_FACTORS[input.outlook];
@@ -93,17 +100,24 @@ export async function pullWeek(
                     data: { status: c.status },
                 });
             }
-            const request = await tx.aiRequest.create({
-                data: { userId, model, input: prompt as unknown as Prisma.InputJsonValue },
-                select: { id: true },
-            });
+            const request = empty
+                ? null
+                : await tx.aiRequest.create({
+                      data: { userId, model, input: prompt as unknown as Prisma.InputJsonValue },
+                      select: { id: true },
+                  });
             // Claiming only a week with no request keeps it to one request, even under a race.
             const claimed = await tx.planWeek.updateMany({
                 where: { id: target.id, userId, aiRequestId: null },
-                data: { aiRequestId: request.id, outlook: input.outlook, outlookFactor, ...budget },
+                data: {
+                    ...(request ? { aiRequestId: request.id } : { generation: 'GENERATED' as const }),
+                    outlook: input.outlook,
+                    outlookFactor,
+                    ...budget,
+                },
             });
             if (claimed.count === 0) throw new AlreadyPulledError();
-            return request.id;
+            return request?.id ?? null;
         });
         return { kind: 'pulled', weekId: target.id, aiRequestId };
     } catch (e) {

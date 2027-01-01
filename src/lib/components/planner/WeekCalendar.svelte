@@ -1,6 +1,9 @@
 <script lang="ts">
     import { m } from '$lib/paraglide/messages.js';
     import SessionCard from './SessionCard.svelte';
+    import { distanceName, formatDuration } from '$lib/utils/race';
+    import { formatPaceSecPerKm } from '$lib/utils/pace';
+    import { targetPaceSecPerKm, type GoalRace } from '$lib/planner/core/goal-race';
     import { addDays } from '$lib/utils/iso-week';
     import { getLocale } from '$lib/paraglide/runtime.js';
     import type { PlanViewActivity, PlanViewWeek } from '$lib/planner/plan-view';
@@ -10,6 +13,7 @@
     export let week: PlanViewWeek;
     export let schoolId: string | null;
     export let fixtures: TuneUpFixture[] = [];
+    export let goalRace: GoalRace | null = null;
     export let actions: {
         userId: string;
         school: SchoolDefinition | null;
@@ -30,6 +34,7 @@
             date,
             sessions: week.sessions.filter((s) => s.scheduledDate === date),
             fixtures: fixtures.filter((f) => f.date === date),
+            race: goalRace?.date === date ? goalRace : null,
         };
     });
 </script>
@@ -42,6 +47,26 @@
                 {day.name} <span class={isToday ? 'text-sky-400' : 'text-slate-600'}>{day.date.slice(5)}</span>
                 {#if isToday}<span class="normal-case tracking-normal">· {m.calendar_today()}</span>{/if}
             </div>
+            {#if day.race}
+                {@const race = day.race}
+                {@const pace = formatPaceSecPerKm(targetPaceSecPerKm(race))}
+                <article class="gc-fixture gc-race" aria-label={m.calendar_goal_race()}>
+                    <p class="text-[11px] uppercase tracking-widest text-amber-200">⚑ {m.calendar_goal_race()}</p>
+                    <p class="font-bold text-amber-300 break-words">
+                        {race.name ?? (race.distanceM ? distanceName(race.distanceM) : m.timeline_race())}
+                    </p>
+                    {#if race.name && race.distanceM}
+                        <p class="text-xs text-slate-300">{distanceName(race.distanceM)}</p>
+                    {/if}
+                    {#if race.targetTimeSec}
+                        <p class="text-xs text-slate-300">
+                            {m.calendar_race_target({ time: formatDuration(race.targetTimeSec) })}{pace
+                                ? ` · ${pace}`
+                                : ''}
+                        </p>
+                    {/if}
+                </article>
+            {/if}
             <!-- A tune-up race is a fixed session: the athlete's, never moved or rewritten (story 36). -->
             {#each day.fixtures as fixture (fixture.goalId)}
                 <article class="gc-fixture" aria-label={m.calendar_tune_up()}>
@@ -54,7 +79,9 @@
             {#each day.sessions as session (session.id)}
                 <SessionCard {session} {schoolId} actions={actions && { ...actions, week }} />
             {:else}
-                {#if day.fixtures.length === 0}<p class="text-xs text-slate-600">{m.calendar_rest()}</p>{/if}
+                {#if day.fixtures.length === 0 && !day.race}<p class="text-xs text-slate-600">
+                        {m.calendar_rest()}
+                    </p>{/if}
             {/each}
         </li>
     {/each}
@@ -71,5 +98,9 @@
         border: 1px solid rgba(251, 191, 36, 0.4);
         border-left: 2px solid #fbbf24;
         padding: 0.5rem 0.75rem;
+    }
+    .gc-race {
+        background: linear-gradient(135deg, rgba(251, 191, 36, 0.18), rgba(2, 6, 23, 0.6) 70%);
+        border-color: #fbbf24;
     }
 </style>

@@ -45,6 +45,7 @@ function activePlan(weekOver: Record<string, unknown> = {}) {
         endDate: day('2027-01-31'),
         availability: { mon: true, tue: true, wed: true, thu: true, fri: true, sat: true, sun: true },
         longRunDay: 6,
+        goal: { goalType: 'BASE_BUILDING', targetEventDate: null },
         phases: [
             {
                 name: 'Base',

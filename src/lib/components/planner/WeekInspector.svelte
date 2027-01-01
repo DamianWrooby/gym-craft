@@ -33,6 +33,8 @@
     $: failedAdds = $sessionDrafts.filter((d) => d.weekId === week.id && !d.sessionId && d.state === 'FAILED');
     $: phase = plan.phases.find((p) => p.ordinal === week.phaseOrdinal)!;
     $: fixtures = plan.fixtures.filter((f) => f.weekIndex === index);
+    $: race = plan.goalRace;
+    $: holdsRace = race != null && race.date >= week.startDate && race.date <= week.endDate;
     $: partial = week.inHorizonDays < 7;
     $: school = plan.school.id ? displaySchool(getSchool(plan.school.id)) : null;
     let adding = false;
@@ -109,6 +111,11 @@
         </p>
     {/if}
     {#if week.generation !== 'GENERATED'}
+        {#if race && holdsRace}
+            <p class="text-sm text-amber-300">
+                ⚑ {m.inspector_goal_race({ name: race.name ?? m.timeline_race(), date: race.date })}
+            </p>
+        {/if}
         {#each fixtures as fixture}
             <p class="text-sm text-amber-300">
                 ⚑ {m.inspector_tune_up({ name: fixture.name ?? m.timeline_race(), date: fixture.date })}
@@ -121,6 +128,8 @@
         {#if week.generation === 'GENERATED'}<SessionsDoneBar week={shownWeek} />{/if}
         {#if adapt}<RevisionsLeftBar revisions={adapt.revisions} />{/if}
     </div>
+
+    {#if holdsRace}<p class="text-xs text-slate-400">{m.inspector_race_budget()}</p>{/if}
 
     {#if week.generation === 'GENERATED'}
         <ConflictNote
@@ -140,7 +149,12 @@
                     {proxySession} />
             {/key}
         {/if}
-        <WeekCalendar week={shownWeek} {fixtures} schoolId={plan.school.id} actions={{ userId, school, activities }} />
+        <WeekCalendar
+            week={shownWeek}
+            {fixtures}
+            goalRace={race}
+            schoolId={plan.school.id}
+            actions={{ userId, school, activities }} />
         {#each failedAdds as draft (draft.key)}
             <SessionForm {userId} {week} {school} {draft} on:close={() => discardDraft(draft.key)} />
         {/each}

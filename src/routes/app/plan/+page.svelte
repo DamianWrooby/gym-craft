@@ -7,6 +7,7 @@
     import PlanRationale from '$lib/components/planner/PlanRationale.svelte';
     import PullPrompt from '$lib/components/planner/PullPrompt.svelte';
     import CheckInCard from '$lib/components/planner/CheckInCard.svelte';
+    import GoalDateNote from '$lib/components/planner/GoalDateNote.svelte';
     import RecutSuggestion from '$lib/components/planner/RecutSuggestion.svelte';
     import RecutPanel from '$lib/components/planner/RecutPanel.svelte';
     import StartOverPanel from '$lib/components/planner/StartOverPanel.svelte';
@@ -51,6 +52,9 @@
         <PlanHeader {plan} />
         {#if plan.rationale}<PlanRationale rationale={plan.rationale} />{/if}
         <PhaseTimeline {plan} selected={shown} on:select={(e) => (selected = e.detail)} />
+        {#if plan.movedGoalDate}
+            <GoalDateNote goalDate={plan.movedGoalDate} planDate={plan.endDate} on:recut={() => (recutOpen = true)} />
+        {/if}
         {#if adapt?.recut.shown}
             <RecutSuggestion
                 driftWeeks={adapt.recut.driftWeeks}
