@@ -30,13 +30,18 @@
 
 <nav class="flex items-center text-surface-500 font-semibold whitespace-nowrap">
     {#if !user}
-        <a class="px-4 hover:text-tertiary-500" class:text-tertiary-500={isActive('/app/login')} href="/app/login"
-            >{m.nav_login()}</a>
-        <a class="px-4 hover:text-tertiary-500" class:text-tertiary-500={isActive('/app/register')} href="/app/register"
-            >{m.nav_register()}</a>
-    {:else}
         <a
-            class="px-2 sm:px-4 hover:text-tertiary-500"
+            class="px-4 py-2.5 md:py-0 hover:text-tertiary-500"
+            class:text-tertiary-500={isActive('/app/login')}
+            href="/app/login">{m.nav_login()}</a>
+        <a
+            class="px-4 py-2.5 md:py-0 hover:text-tertiary-500"
+            class:text-tertiary-500={isActive('/app/register')}
+            href="/app/register">{m.nav_register()}</a>
+    {:else}
+        <!-- Below md these links are in BottomNav. -->
+        <a
+            class="hidden md:block px-4 hover:text-tertiary-500"
             class:!border-tertiary-500={isActive('/app/my-account')}
             href="/app/my-account"
             data-sveltekit-reload>
@@ -47,24 +52,24 @@
                 width="w-8" />
         </a>
         <a
-            class="px-2 sm:px-4 hover:text-tertiary-500 flex items-center gap-1.5"
+            class="hidden md:flex px-4 hover:text-tertiary-500 items-center gap-1.5"
             class:text-tertiary-500={isActive('/app/plan')}
             href="/app/plan">
             <CalendarIcon size="18" />
-            <span class="hidden sm:inline">{m.nav_plan()}</span>
+            <span>{m.nav_plan()}</span>
         </a>
         <a
-            class="px-2 sm:px-4 hover:text-tertiary-500 flex items-center gap-1.5"
+            class="hidden md:flex px-4 hover:text-tertiary-500 items-center gap-1.5"
             class:text-tertiary-500={isActive('/app/analytics')}
             href="/app/analytics">
             <BarChart2Icon size="18" />
-            <span class="hidden sm:inline">{m.nav_analytics()}</span>
+            <span>{m.nav_analytics()}</span>
         </a>
-        <span class="hidden sm:block text-surface-300 select-none">|</span>
+        <span class="hidden md:block text-surface-300 select-none">|</span>
         <form action="/app/logout" method="POST" bind:this={logoutForm} on:submit|preventDefault={confirmLogout}>
             <!-- Icon-only on phones, where the full label pushes the bar past the screen edge. -->
             <button
-                class="px-2 sm:px-4 hover:text-tertiary-500 flex items-center"
+                class="px-3 py-2.5 sm:px-4 md:py-0 hover:text-tertiary-500 flex items-center"
                 type="submit"
                 title={m.nav_logout()}
                 aria-label={m.nav_logout()}>

@@ -155,7 +155,7 @@
 
 <Card width="3/4">
     <div class="flex justify-between items-center pb-4">
-        <button type="button" on:click={() => goto(backTarget)} aria-label={m.common_go_back()}>
+        <button type="button" class="-m-2.5 p-2.5" on:click={() => goto(backTarget)} aria-label={m.common_go_back()}>
             <ArrowLeftIcon class="cursor-pointer text-surface-400 hover:text-surface-300" />
         </button>
     </div>

@@ -8,6 +8,7 @@
     import { makeToast } from '$lib/utils/toasts.js';
     import Card from '@components/card/Card.svelte';
     import { goto, invalidateAll } from '$app/navigation';
+    import InstallApp from '$lib/components/install-app/InstallApp.svelte';
     import BillingPanel from '$lib/components/billing/BillingPanel.svelte';
     import SupporterBadge from '$lib/components/billing/SupporterBadge.svelte';
     import { getLimit } from '@/constants/subscription.constants';
@@ -145,7 +146,7 @@
                 <dt class="opacity-75">{m.account_plans_left()}</dt>
                 <dd>{user.plansLeft}</dd>
             </dl>
-            <a href="/app/profile" class="btn variant-soft-primary mt-5">
+            <a href="/app/profile" class="btn variant-soft-primary mt-5 max-w-full whitespace-normal">
                 <span>{m.account_edit_profile()}</span>
                 <span aria-hidden="true">→</span>
             </a>
@@ -194,6 +195,8 @@
                 </label>
             </section>
         {/if}
+
+        <InstallApp />
 
         <BillingPanel tier={user.subscriptionTier} />
 

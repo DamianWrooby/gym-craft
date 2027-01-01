@@ -6,6 +6,12 @@ declare global {
             user: User;
         }
 
+        interface Error {
+            message: string;
+            /** The server could not be reached, so the page did not load. */
+            unreachable?: boolean;
+        }
+
         interface Platform {}
 
         interface Session {}

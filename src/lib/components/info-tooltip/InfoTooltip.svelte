@@ -28,6 +28,15 @@
 </div>
 
 <style>
+    /* A finger-sized target around the small icon. */
+    .info-tooltip-trigger {
+        position: relative;
+    }
+    .info-tooltip-trigger::before {
+        content: '';
+        position: absolute;
+        inset: -12px;
+    }
     .info-tooltip-trigger :global(svg) {
         pointer-events: none;
     }

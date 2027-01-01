@@ -1034,5 +1034,14 @@
     "wizard_zone_missing": "Wpisz obie granice strefy {zone} jako liczby całkowite.",
     "wizard_zone_range": "Strefa {zone}: górna granica musi być wyższa niż dolna.",
     "wizard_zone_overlap": "Strefa {zone} musi zaczynać się powyżej {previousUpper} bpm, gdzie kończy się strefa {previous}.",
-    "wizard_zone_max": "Strefa {zone}: górna granica może wynosić najwyżej {max} bpm."
+    "wizard_zone_max": "Strefa {zone}: górna granica może wynosić najwyżej {max} bpm.",
+    "nav_activities": "Aktywności",
+    "nav_reports": "Raporty",
+    "nav_main_aria": "Główna nawigacja",
+    "install_heading": "Zainstaluj aplikację",
+    "install_description": "Dodaj GymCraft do ekranu głównego, aby otwierać go na pełnym ekranie, jak każdą inną aplikację.",
+    "install_button": "Zainstaluj GymCraft",
+    "install_ios_share": "Stuknij przycisk Udostępnij w przeglądarce.",
+    "install_ios_add": "Wybierz „Do ekranu początkowego”.",
+    "offline_stay": "Jesteś offline. Połącz się z siecią, aby otworzyć inną stronę."
 }

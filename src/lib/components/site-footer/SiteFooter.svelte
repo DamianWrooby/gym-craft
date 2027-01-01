@@ -21,13 +21,16 @@
         <ul class="flex flex-wrap justify-center gap-x-4 gap-y-1 pb-1 text-sm">
             {#each links as link}
                 <li>
-                    <a href={link.href} class="text-surface-200 hover:text-surface-300 hover:underline">{link.label}</a>
+                    <a
+                        href={link.href}
+                        class="inline-block py-2 md:py-0 text-surface-200 hover:text-surface-300 hover:underline"
+                        >{link.label}</a>
                 </li>
             {/each}
             <li>
                 <button
                     type="button"
-                    class="text-surface-200 hover:text-surface-300 hover:underline"
+                    class="inline-block py-2 md:py-0 text-surface-200 hover:text-surface-300 hover:underline"
                     on:click={() => cookieBannerOpened.set(true)}>{m.footer_cookie_settings()}</button>
             </li>
         </ul>

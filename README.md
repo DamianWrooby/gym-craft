@@ -120,6 +120,15 @@ It never invents numbers, never diagnoses injuries, and stays within 3–5 short
 
 Set up your athlete profile — heart-rate zones, resting/max HR, VO2max, sex, age — and add priority-ordered running goals (race, base building, tempo work, recovery). GymCraft feeds this context into every weekly report and every "Explain my run" answer, so recommendations are tailored to what you're actually training for.
 
+## Mobile App
+
+GymCraft installs on a phone as a Progressive Web App, with no app store:
+
+- **Android (Chrome)**: open _Account → Install the app_, or use the browser menu.
+- **iPhone / iPad (Safari)**: tap _Share → Add to Home Screen_.
+
+The installed app opens full screen on the training plan. On phones the main sections sit in a tab bar at the bottom. GymCraft needs a connection to load training data; without one it says so and tries again by itself.
+
 ## Technologies Used
 
 - **SvelteKit**: A modern framework for building fast and high-performance fullstack web applications.

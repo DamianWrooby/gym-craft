@@ -60,39 +60,44 @@
                     <span class="text-xs opacity-70">{date.year}</span>
                 </div>
             </div>
-            <div class="flex flex-col leading-tight flex-1 min-w-[10rem]">
+            <div class="flex flex-col leading-tight flex-1 min-w-0 sm:min-w-[10rem]">
                 <span class="font-semibold text-surface-900 dark:text-tertiary-200">
                     {activity.activityName ?? '—'}
                 </span>
                 <span class="text-xs opacity-70">{formatActivityType(activity.activityType)}</span>
             </div>
-            <div class="flex flex-col leading-tight w-24">
-                <span class="font-semibold">{formatDistance(activity.distanceM)}</span>
-                <span class="text-xs opacity-70 uppercase">{m.activity_distance()}</span>
-            </div>
-            <div class="flex flex-col leading-tight w-20">
-                <span class="font-semibold">{formatDuration(activity.durationSec)}</span>
-                <span class="text-xs opacity-70 uppercase">{m.activity_time()}</span>
-            </div>
-            <div class="flex flex-col leading-tight w-24">
-                <span class="font-semibold">
-                    {formatPaceOrSpeed(activity.averageSpeed ?? undefined, activity.activityType)}
-                </span>
-                <span class="text-xs opacity-70 uppercase">
-                    {PACE_ACTIVITY_TYPES.has(activity.activityType) ? m.activity_avg_pace() : m.activity_avg_speed()}
-                </span>
-            </div>
-            <div class="flex flex-col leading-tight w-20">
-                <span class="font-semibold">{formatElevation(activity.elevationGainM)}</span>
-                <span class="text-xs opacity-70 uppercase">{m.activity_elev_gain()}</span>
-            </div>
-            <div class="flex flex-col leading-tight w-20">
-                <span class="font-semibold">{formatHr(activity.averageHr)}</span>
-                <span class="text-xs opacity-70 uppercase">{m.activity_avg_hr()}</span>
-            </div>
-            <div class="flex flex-col leading-tight w-20">
-                <span class="font-semibold">{formatCalories(activity.calories)}</span>
-                <span class="text-xs opacity-70 uppercase">{m.activity_calories()}</span>
+            <!-- Three even columns on phones; from sm up the metrics join the row. -->
+            <div class="grid w-full grid-cols-3 gap-x-3 gap-y-2 sm:contents">
+                <div class="flex flex-col leading-tight sm:w-24">
+                    <span class="font-semibold">{formatDistance(activity.distanceM)}</span>
+                    <span class="text-xs opacity-70 uppercase">{m.activity_distance()}</span>
+                </div>
+                <div class="flex flex-col leading-tight sm:w-20">
+                    <span class="font-semibold">{formatDuration(activity.durationSec)}</span>
+                    <span class="text-xs opacity-70 uppercase">{m.activity_time()}</span>
+                </div>
+                <div class="flex flex-col leading-tight sm:w-24">
+                    <span class="font-semibold">
+                        {formatPaceOrSpeed(activity.averageSpeed ?? undefined, activity.activityType)}
+                    </span>
+                    <span class="text-xs opacity-70 uppercase">
+                        {PACE_ACTIVITY_TYPES.has(activity.activityType)
+                            ? m.activity_avg_pace()
+                            : m.activity_avg_speed()}
+                    </span>
+                </div>
+                <div class="flex flex-col leading-tight sm:w-20">
+                    <span class="font-semibold">{formatElevation(activity.elevationGainM)}</span>
+                    <span class="text-xs opacity-70 uppercase">{m.activity_elev_gain()}</span>
+                </div>
+                <div class="flex flex-col leading-tight sm:w-20">
+                    <span class="font-semibold">{formatHr(activity.averageHr)}</span>
+                    <span class="text-xs opacity-70 uppercase">{m.activity_avg_hr()}</span>
+                </div>
+                <div class="flex flex-col leading-tight sm:w-20">
+                    <span class="font-semibold">{formatCalories(activity.calories)}</span>
+                    <span class="text-xs opacity-70 uppercase">{m.activity_calories()}</span>
+                </div>
             </div>
         </div>
     </a>

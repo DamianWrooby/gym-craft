@@ -20,7 +20,7 @@
                     lang={locale}
                     data-sveltekit-reload
                     aria-current={locale === current ? 'true' : undefined}
-                    class="text-surface-200 hover:text-surface-300 hover:underline"
+                    class="inline-block py-2 md:py-0 text-surface-200 hover:text-surface-300 hover:underline"
                     class:font-bold={locale === current}>{LOCALE_NAMES[locale]}</a>
             </li>
         {/each}

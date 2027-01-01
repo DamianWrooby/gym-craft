@@ -70,17 +70,21 @@
         </div>
         <div class="p-5 text-center">
             {#if user}
-                <p class="text-surface-500 dark:text-surface-300 text-sm pb-4">{m.home_choose_section()}</p>
+                <!-- On phones the photo is behind the text, so the text is light in both themes. -->
+                <p class="text-surface-200 md:text-surface-500 dark:text-surface-300 text-sm pb-4">
+                    {m.home_choose_section()}
+                </p>
                 <div class="flex flex-col sm:flex-row items-stretch justify-center gap-3 sm:gap-4">
                     <a
                         href="/app/plan"
                         data-sveltekit-preload-data="hover"
-                        class="group card variant-soft-surface hover:variant-soft-tertiary transition-colors p-5 flex flex-col items-center gap-2 no-underline min-w-[140px]">
+                        class="group card variant-soft-surface hover:variant-soft-tertiary transition-colors p-5 flex flex-col items-center gap-2 no-underline min-w-[140px] !text-surface-50 md:!text-token">
                         <span class="text-tertiary-500 group-hover:text-tertiary-400">
                             <CalendarIcon size="36" />
                         </span>
                         <span class="font-semibold">{m.nav_plan()}</span>
-                        <span class="text-xs text-surface-500 dark:text-surface-300 flex items-center gap-1">
+                        <span
+                            class="text-xs text-surface-200 md:text-surface-500 dark:text-surface-300 flex items-center gap-1">
                             {m.home_open()}
                             <ArrowRightIcon size="12" />
                         </span>
@@ -88,12 +92,13 @@
                     <a
                         href="/app/analytics"
                         data-sveltekit-preload-data="hover"
-                        class="group card variant-soft-surface hover:variant-soft-tertiary transition-colors p-5 flex flex-col items-center gap-2 no-underline min-w-[140px]">
+                        class="group card variant-soft-surface hover:variant-soft-tertiary transition-colors p-5 flex flex-col items-center gap-2 no-underline min-w-[140px] !text-surface-50 md:!text-token">
                         <span class="text-tertiary-500 group-hover:text-tertiary-400">
                             <BarChart2Icon size="36" />
                         </span>
                         <span class="font-semibold">{m.nav_analytics()}</span>
-                        <span class="text-xs text-surface-500 dark:text-surface-300 flex items-center gap-1">
+                        <span
+                            class="text-xs text-surface-200 md:text-surface-500 dark:text-surface-300 flex items-center gap-1">
                             {m.home_open()}
                             <ArrowRightIcon size="12" />
                         </span>

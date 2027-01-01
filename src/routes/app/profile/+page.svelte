@@ -146,7 +146,7 @@
                                 on:save={(e) => saveGoal(e, goal.id)}
                                 on:cancel={() => (editingGoalId = null)} />
                         {:else}
-                            <div class="flex justify-between items-start">
+                            <div class="flex flex-col gap-3 sm:flex-row sm:justify-between sm:items-start">
                                 <div>
                                     <p class="font-semibold">
                                         {goalTypeLabel(goal.goalType)}

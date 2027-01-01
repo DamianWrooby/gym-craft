@@ -5,10 +5,14 @@
     import { AppShell, AppBar, LightSwitch } from '@skeletonlabs/skeleton';
     import Seo from '$lib/components/seo/Seo.svelte';
     import { page } from '$app/stores';
-    import { initializeStores } from '@skeletonlabs/skeleton';
+    import { beforeNavigate } from '$app/navigation';
+    import { makeToast } from '$lib/utils/toasts';
+    import { m } from '$lib/paraglide/messages.js';
+    import { getToastStore, initializeStores } from '@skeletonlabs/skeleton';
     import { Modal, Toast } from '@skeletonlabs/skeleton';
     import { HomeIcon } from 'svelte-feather-icons';
     import Navigation from '@components/navigation/Navigation.svelte';
+    import BottomNav from '@components/navigation/BottomNav.svelte';
     import NavProgress from '$lib/components/loading/nav-progress/NavProgress.svelte';
     import Logo from '$lib/images/gym-craft-logo-crop.png';
     import CookieConsent from '$lib/components/cookie-consent/CookieConsent.svelte';
@@ -24,6 +28,14 @@
     initializeStores();
     setupViewTransitions();
     initializePopups();
+
+    // Without a connection, stay on the page: mid-workout, the athlete may still be reading it.
+    const toastStore = getToastStore();
+    beforeNavigate(({ willUnload, cancel }) => {
+        if (willUnload || navigator.onLine) return;
+        cancel();
+        makeToast(toastStore, m.offline_stay(), 'variant-filled-warning');
+    });
 </script>
 
 <Seo
@@ -65,5 +77,7 @@
         <SiteFooter />
     </svelte:fragment>
 </AppShell>
+
+{#if user}<BottomNav />{/if}
 
 <CookieConsent />

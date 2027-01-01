@@ -1,7 +1,7 @@
 <script lang="ts">
     import { m } from '$lib/paraglide/messages.js';
     import { getLocale } from '$lib/paraglide/runtime.js';
-    import { createEventDispatcher } from 'svelte';
+    import { createEventDispatcher, onMount } from 'svelte';
     import { PlusIcon } from 'svelte-feather-icons';
     import type { WeekCell } from '$lib/server/reports/week-timeline';
     import { statusStyle, statusLabel, STATUS_LABEL } from '$lib/utils/load-status';
@@ -54,6 +54,12 @@
         }
     }
 
+    // Where the chart is wider than the screen, start at the recent weeks.
+    let scroller: HTMLDivElement;
+    onMount(() => {
+        scroller.scrollLeft = scroller.scrollWidth;
+    });
+
     const legend = Object.entries(STATUS_LABEL).map(([status, label]) => [status, label()] as const);
 </script>
 
@@ -70,7 +76,7 @@
         </div>
     </div>
 
-    <div class="overflow-x-auto overflow-y-hidden">
+    <div class="overflow-x-auto overflow-y-hidden" bind:this={scroller}>
         <div class="flex items-end gap-1.5 min-w-[36rem]">
             {#each weeks as cell (cell.periodStart)}
                 {@const style = statusStyle(cell.acwrStatus)}
